@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { checkBotId } from 'botid/server';
 import {
   askBrain,
   BrainUnreachableError,
@@ -169,6 +170,18 @@ function forwardedHeaders(upstream: Response, rateLimit: AllowedRateLimit): Head
 
 export async function POST(request: Request): Promise<NextResponse> {
   const requestId = crypto.randomUUID();
+  if (process.env.VERCEL === '1') {
+    const verification = await checkBotId();
+    if (verification.isBot) {
+      return errorResponse(
+        requestId,
+        403,
+        'BOT_BLOCKED',
+        'Automated requests are not allowed on chat.',
+        false
+      );
+    }
+  }
   const rateLimit = checkChatRateLimit(request);
   if (!rateLimit.allowed) {
     return errorResponse(

@@ -17,6 +17,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
+    "botid": "^1.5.15",
     "lucide-react": "^0.562.0",
     "next": "^16.4.6",
     "react": "19.2.3",
