@@ -135,7 +135,17 @@ export async function readChatStream(
           if (line.startsWith('event:')) event = line.slice(6).trim();
           if (line.startsWith('data:')) lines.push(line.slice(5).trimStart());
         }
-        if (!lines.length || (event !== 'progress' && event !== 'result')) continue;
+        if (
+          !lines.length ||
+          (event !== 'progress' &&
+            event !== 'status' &&
+            event !== 'delta' &&
+            event !== 'result' &&
+            event !== 'error')
+        ) {
+          continue;
+        }
+        if (event === 'delta') continue;
         const data: unknown = JSON.parse(lines.join('\n'));
         if (!data || typeof data !== 'object') throw new ChatStreamError();
         const payload = data as Record<string, unknown>;
@@ -147,13 +157,21 @@ export async function readChatStream(
               ? payload.draft.slice(0, 72000).trim() : '';
             onProgress(CHAT_PROGRESS_LABELS[payload.stage], progressDetail(payload), draft);
           }
+        } else if (event === 'status') {
+          const mappedStage =
+            payload.stage === 'searching'
+              ? 'retrieving'
+              : payload.stage === 'writing'
+                ? 'composing'
+                : null;
+          if (mappedStage) {
+            onProgress(
+              CHAT_PROGRESS_LABELS[mappedStage],
+              progressDetail({ stage: mappedStage }),
+              ''
+            );
+          }
         } else {
-          if (
-            typeof payload.status !== 'number' || !Number.isInteger(payload.status) ||
-            payload.status < 200 || payload.status > 599 ||
-            payload.status === 204 || payload.status === 205 || payload.status === 304 ||
-            !payload.body || typeof payload.body !== 'object'
-          ) throw new ChatStreamError();
           const headers = new Headers({ 'content-type': 'application/json' });
           // The page reads Retry-After for a 429's cooldown and retry timer; the
           // rebuilt response used to keep only the request id, so a streamed limit
@@ -162,7 +180,47 @@ export async function readChatStream(
             const value = response.headers.get(name);
             if (value) headers.set(name, value);
           }
-          return new Response(JSON.stringify(payload.body), { status: payload.status, headers });
+          if (event === 'error') {
+            const errorStatus =
+              typeof payload.status_code === 'number' &&
+              Number.isInteger(payload.status_code) &&
+              payload.status_code >= 400 &&
+              payload.status_code <= 599
+                ? payload.status_code
+                : 500;
+            const errorBody = {
+              ...(typeof payload.request_id === 'string' ? { requestId: payload.request_id } : {}),
+              error: {
+                code: 'UPSTREAM_ERROR',
+                message: typeof payload.detail === 'string' ? payload.detail : 'Request failed.',
+                retryable: true,
+              },
+            };
+            return new Response(JSON.stringify(errorBody), { status: errorStatus, headers });
+          }
+          if (
+            typeof payload.status === 'number' &&
+            Number.isInteger(payload.status) &&
+            payload.status >= 200 &&
+            payload.status <= 599 &&
+            payload.status !== 204 &&
+            payload.status !== 205 &&
+            payload.status !== 304 &&
+            payload.body &&
+            typeof payload.body === 'object'
+          ) {
+            return new Response(JSON.stringify(payload.body), { status: payload.status, headers });
+          }
+          if (typeof payload.answer === 'string') {
+            const normalized = {
+              ...payload,
+              ...(typeof payload.request_id === 'string' && !payload.requestId
+                ? { requestId: payload.request_id }
+                : {}),
+            };
+            return new Response(JSON.stringify(normalized), { status: 200, headers });
+          }
+          throw new ChatStreamError();
         }
       }
       if (done) throw new ChatStreamError();
