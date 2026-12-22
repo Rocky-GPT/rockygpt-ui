@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.0.0',
+    released: '2026-12-22',
+    summary:
+      'RockyGPT\'s answers come from a rebuilt system. It says the answer first and shows the part of the Ramapo page behind it, with a link. A sentence with a number, time or room that no page backs up is left out. In an emergency the numbers to call come first. If you press Stop before an answer arrives, you can keep asking in the same chat. The site now counts page views, still without cookies, and the privacy page describes all of this.',
+  },
+  {
     version: 'v3.2.0',
     released: '2026-11-18',
     summary:
