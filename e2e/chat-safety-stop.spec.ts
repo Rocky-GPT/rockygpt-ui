@@ -97,3 +97,31 @@ test('stopping before the answer keeps the safety guidance already shown', async
     .toHaveAttribute('href', 'https://www.ramapo.edu/publicsafety/');
   await expect(page.getByText('Stay with them until help arrives.')).toHaveCount(0);
 });
+
+test('after Stop the chat goes on, and no two questions follow each other', async ({ page }) => {
+  // 12-22: Stop before the answer left the question alone in the chat. The Brain refuses two
+  // questions in a row with 422, so every later question of that chat failed.
+  const bodies: { messages: { role: string; content: string }[] }[] = [];
+  await page.route('**/api/chat', async (route) => {
+    bodies.push(route.request().postDataJSON());
+    if (bodies.length === 1) return; // The first answer never comes.
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'stopped-chat-test', answer: 'Second answer.', citations: [], uiActions: [], suggestedQuestions: [],
+      }),
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('When is the next shuttle?');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect.poll(() => bodies.length).toBe(1);
+  await page.getByRole('button', { name: 'Stop response' }).click();
+
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('And tomorrow?');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(page.getByText('Second answer.')).toBeVisible();
+  expect(bodies[1].messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user']);
+});

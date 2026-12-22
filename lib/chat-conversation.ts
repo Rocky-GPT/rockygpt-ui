@@ -81,7 +81,12 @@ export function buildChatRequest(
     if (!message.content) return [];
     const limit = index === latestAnswer ? MAX_LATEST_ANSWER_CHARACTERS : MAX_HISTORY_MESSAGE_CHARACTERS;
     return [clip({ role: message.role, content: message.content }, limit)];
-  });
+  }).flatMap<ChatMessageInput>((message, index, sent) =>
+    // Stop, or a reload in the middle of an answer, leaves a question without an answer. The Brain
+    // refuses two questions in a row with 422, so every later question of that chat failed (12-22).
+    message.role === 'user' && sent[index + 1]?.role !== 'assistant'
+      ? [message, { role: 'assistant', content: FAILED_TURN_MESSAGE }]
+      : [message]);
 
   const current: ChatMessageInput = { role: currentUserMessage.role, content: currentUserMessage.content };
   let kept: ChatMessageInput[] = [];
