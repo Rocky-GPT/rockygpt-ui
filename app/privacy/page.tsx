@@ -9,22 +9,22 @@ export const metadata: Metadata = {
   description: 'What RockyGPT stores, how long it is retained, and who processes it.',
 };
 
-// Each statement here was checked against the code that does it (September
-// 2026; ratings removed November 17, 2026, when the site stopped offering them
-// because the Brain had no route to save them): the Brain's turn records, the
-// UI's rate limiter and browser storage. The earlier notice described a retired
-// logger (30-day transcripts, a session ID, a cookie, transcript exports)
-// that no longer exists.
+// Each statement here was checked against the code that does it (December 22,
+// 2026, after the site moved to the v4 Brain): the Brain's cost counter, which
+// lives in memory because v4 has no database, its two AI providers, the UI's
+// rate limiter, its bot check, its two Vercel counters and browser storage.
+// What the Vercel tools record comes from Vercel's own privacy pages
+// (vercel.com/docs/analytics/privacy-policy and /docs/speed-insights/privacy-policy).
 const facts = [
   {
     icon: Database,
     title: 'Your questions and answers',
-    body: 'Each question goes to the RockyGPT service and to the AI model that writes the answer. RockyGPT’s record of a turn holds no question or answer text: only an ID, when it happened, how long it took, which campus data it used, what it cost and whether it succeeded. Requests to the AI provider are sent with storage turned off, though the provider’s own account-level policies still apply.',
+    body: 'Each question goes to the RockyGPT service and to the AI model that writes the answer. When it looks something up, its search words also go to a second AI service that helps find the right page. RockyGPT saves none of this text. It only counts what the AI costs: an ID, a time and an amount for each call, kept in memory and gone when the service restarts. Requests to the AI model are sent with storage turned off, though each provider’s own account-level policies still apply.',
   },
   {
     icon: Smartphone,
     title: 'On your device',
-    body: 'The current conversation is kept in this browser tab so it survives a reload, and it is gone when the tab closes, along with a random value the tab sends only for the chat limit described below. Your browser also remembers that you have seen the welcome tour and the role you picked, if you picked one. RockyGPT sets no cookies and uses no analytics or advertising trackers.',
+    body: 'The current conversation is kept in this browser tab so it survives a reload, and it is gone when the tab closes, along with a random value the tab sends only for the chat limit described below. Your browser also remembers that you have seen the welcome tour and the role you picked, if you picked one. RockyGPT sets no cookies and has no advertising trackers. The website does count page views and measure how fast pages load, as described below.',
   },
 ];
 
@@ -103,13 +103,21 @@ export default function PrivacyPage() {
             To limit automated abuse, each browser tab can ask 12 questions a minute, and one
             network can ask 120. The website combines your network address and the tab&rsquo;s
             random value into a keyed digest and keeps only a request counter in memory for about a
-            minute. Neither the address, the tab value nor the digest is written to logs or the
-            database.
+            minute. Neither the address, the tab value nor the digest is written to logs or
+            saved. An invisible check from Vercel, called BotID, also tests that a real browser is
+            asking and not a program.
           </p>
           <p className="leading-7 text-muted-foreground">
-            The website runs on Vercel and the answering service on Render. Turn records are
-            stored in a Neon Postgres database. Answers are written by an
-            AI model provider, currently OpenAI. The hosting providers keep their own request logs
+            The website counts page views with Vercel Web Analytics and measures loading speed with
+            Vercel Speed Insights. They record the page&rsquo;s address, the time, the kind of
+            device and browser, and a rough location such as the city. Vercel says that neither is
+            tied to your identity or network address, and that the code they use to tell visitors
+            apart changes every day. They never get your questions or the answers.
+          </p>
+          <p className="leading-7 text-muted-foreground">
+            The website runs on Vercel and the answering service on Google Cloud. Answers are
+            written by an AI model from OpenAI. Google&rsquo;s Gemini service turns the search words
+            into numbers that help find the right page. These companies keep their own request logs
             under their own policies.
           </p>
           <p className="leading-7 text-muted-foreground">
@@ -134,7 +142,7 @@ export default function PrivacyPage() {
         </section>
 
         <p className="mt-10 text-xs leading-5 text-muted-foreground">
-          Last updated November 17, 2026.
+          Last updated December 22, 2026.
         </p>
       </div>
     </main>
