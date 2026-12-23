@@ -279,9 +279,9 @@ export function WelcomeModal({
         <div className="flex items-center gap-2.5 px-4 sm:px-5 py-3.5 border-b border-border bg-card/40 shrink-0">
           <Sparkles className="h-5 w-5 text-[#f4a8b5] shrink-0 animate-sparkle-magical" />
           <div className="min-w-0">
-            <h3 id="onboarding-modal-title" className="text-sm font-semibold text-foreground truncate">
+            <h2 id="onboarding-modal-title" className="text-sm font-semibold text-foreground truncate">
               {currentMeta.title}
-            </h3>
+            </h2>
             <p className="text-[11px] text-muted-foreground truncate">
               {currentMeta.subtitle}
             </p>
@@ -308,9 +308,9 @@ export function WelcomeModal({
             <div className="space-y-3">
               {/* Hero Headline & Subtext */}
               <div className="px-1 pt-0.5 space-y-1 animate-magical-item" style={{ animationDelay: '120ms' }}>
-                <h4 className="text-sm sm:text-base font-bold text-foreground leading-snug">
+                <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug">
                   Everything Ramapo, one conversation away.
-                </h4>
+                </h3>
                 <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed">
                   Direct, verified answers for dining, shuttles, room codes, faculty, clubs, and campus events.
                 </p>

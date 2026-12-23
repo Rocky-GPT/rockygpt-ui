@@ -17,7 +17,7 @@ test('safety guidance shows while the answer is pending, and only once after it'
   await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_safety_stream__');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
 
-  const notice = page.getByRole('alert').filter({ hasText: 'call 911' });
+  const notice = page.getByRole('region', { name: 'Emergency steps' });
   await expect(notice).toBeVisible();
   await expect(notice.getByRole('link', { name: /Public Safety/ }).first()).toHaveAttribute(
     'href',
@@ -27,7 +27,7 @@ test('safety guidance shows while the answer is pending, and only once after it'
   await expect(page.getByText('Draft · not verified')).toBeVisible();
   await expect(notice).not.toContainText('Draft · not verified');
 
-  await expect(page.getByText('Stay with them until help arrives.')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Stay with them until help arrives.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
   await expect(notice).toHaveCount(0);
   const text = await page.locator('main').innerText();
@@ -40,8 +40,9 @@ test('the steps of v4 show at once and stay when the answer comes', async ({ pag
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_v4_safety_stream__');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
-  const steps = page.getByText('call 911.', { exact: false });
-  await expect(page.getByRole('alert').filter({ has: steps })).toBeVisible({ timeout: 1_500 });
+  await expect(
+    page.getByRole('region', { name: 'Emergency steps' }).getByText('call 911.', { exact: false })
+  ).toBeVisible({ timeout: 1_500 });
   await expect(page.getByText('Fetching campus data…')).toBeVisible();
 
   // Typed anew, the steps would be gone for a moment.
@@ -56,7 +57,7 @@ test('the steps of v4 show at once and stay when the answer comes', async ({ pag
   }));
   expect(await gone).toBe(false);
   await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
-  await expect(steps).toHaveCount(1);
+  await expect(page.getByRole('main').getByText('call 911.', { exact: false })).toHaveCount(1);
 });
 
 test('a broken connection keeps the emergency steps', async ({ page }) => {
@@ -88,7 +89,7 @@ test('the emergency steps stay on the screen when a long answer comes below them
   await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('my friend took pills, wheres narcan');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Copy answer' })).toHaveCount(1);
-  await expect(page.getByText('Call 911 right now')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('main').getByText('Call 911 right now')).toBeInViewport({ ratio: 1 });
 });
 
 test('stopping the reveal keeps the whole checked answer and its sources', async ({ page }) => {
@@ -119,17 +120,17 @@ test('stopping the reveal keeps the whole checked answer and its sources', async
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('When is the next shuttle?');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
-  await expect(page.getByText('The next shuttle leaves at 7:00 AM.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('main').getByText('The next shuttle leaves at 7:00 AM.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Stop response' }).click();
 
-  await expect(page.getByText('Correction: the last bus tonight leaves at 10:00 PM.', { exact: false }))
+  await expect(page.getByRole('main').getByText('Correction: the last bus tonight leaves at 10:00 PM.', { exact: false }))
     .toBeVisible();
   await expect(page.getByTestId('answer-sources').getByRole('link')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
 
   await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('And tomorrow?');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
-  await expect(page.getByText('Second answer.')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Second answer.')).toBeVisible();
   expect(bodies[1]).toEqual({
     messages: [
       { role: 'user', content: 'When is the next shuttle?' },
@@ -144,15 +145,15 @@ test('stopping before the answer keeps the safety guidance already shown', async
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_safety_stream__');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'call 911' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Emergency steps' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop response' }).click();
 
-  await expect(page.getByRole('alert').filter({ hasText: 'call 911' })).toHaveCount(0);
-  await expect(page.getByText('If you or someone else is in danger, call 911.', { exact: false }))
+  await expect(page.getByRole('region', { name: 'Emergency steps' })).toHaveCount(0);
+  await expect(page.getByRole('main').getByText('If you or someone else is in danger, call 911.', { exact: false }))
     .toBeVisible();
   await expect(page.getByTestId('answer-sources').getByRole('link', { name: /Public Safety/ }))
     .toHaveAttribute('href', 'https://www.ramapo.edu/publicsafety/');
-  await expect(page.getByText('Stay with them until help arrives.')).toHaveCount(0);
+  await expect(page.getByRole('main').getByText('Stay with them until help arrives.')).toHaveCount(0);
 });
 
 test('after Stop the chat goes on, and no two questions follow each other', async ({ page }) => {
@@ -179,6 +180,6 @@ test('after Stop the chat goes on, and no two questions follow each other', asyn
 
   await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('And tomorrow?');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
-  await expect(page.getByText('Second answer.')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Second answer.')).toBeVisible();
   expect(bodies[1].messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user']);
 });
