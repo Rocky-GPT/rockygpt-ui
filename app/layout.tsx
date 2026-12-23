@@ -51,6 +51,12 @@ export const metadata: Metadata = {
 };
 
 /**
+ * The home page is made at build time. A build that cannot ask the Brain would keep its first
+ * example questions for good, so the page looks at the dining switch again once a minute.
+ */
+export const revalidate = 60;
+
+/**
  * Viewport and browser chrome settings for mobile rendering.
  */
 export const viewport = {
