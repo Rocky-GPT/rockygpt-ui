@@ -135,6 +135,8 @@ const IS_DEVELOPMENT = process.env.NODE_ENV === 'development';
 const ANSWER_REVEAL_INTERVAL_MS = 20;
 const ANSWER_REVEAL_MIN_CHARS = 3;
 const ANSWER_REVEAL_MAX_STEPS = 120;
+// How long the copy of an answer for screen readers stays on the page.
+const READ_OUT_MS = 10_000;
 let localMessageSequence = 0;
 
 /**
@@ -216,6 +218,16 @@ async function revealAnswer(
 
   return true;
 }
+
+// On a phone, the on-screen keyboard comes up with the focus and covers the answer.
+const hasRealKeyboard = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+/**
+ * The words of an answer for a screen reader, with a short stop after every
+ * line and every cell of a table. Without it a menu is one long sentence.
+ */
+const withPauses = (words: string) =>
+  words.replace(/\t/g, ', ').replace(/([\p{L}\p{N})])\n/gu, '$1.\n');
 
 const TRANSACT_BALANCE_URL = 'https://idx.transactcampus.com/accounts/ramapo-edu/id-card/home';
 
@@ -833,6 +845,43 @@ export default function Home() {
     messagesRef.current = messages;
   }, [messages]);
 
+  // What a screen reader says by itself. An answer types itself in small steps,
+  // and no screen reader can follow that: it said "Sending your question…" and
+  // then nothing. In an emergency it said the parts of the steps in any order,
+  // "call 911" last (12-23). So the words come in one piece, into a hidden copy.
+  // The copy goes away again, or a student would meet the answer twice on the
+  // way through the page.
+  const alarmRef = useRef<HTMLDivElement>(null);
+  const readOutRef = useRef<HTMLDivElement>(null);
+  const safetyNoticeRef = useRef<HTMLDivElement>(null);
+  const newestAnswerRef = useRef<HTMLDivElement>(null);
+  const alarmedStepsRef = useRef('');
+  const wasLoadingRef = useRef(false);
+  useEffect(() => {
+    const isFinished = wasLoadingRef.current && !isLoading;
+    wasLoadingRef.current = isLoading;
+    const alarm = alarmRef.current;
+    const readOut = readOutRef.current;
+    if (!alarm || !readOut) return;
+    if (!isFinished) {
+      alarm.textContent = readOut.textContent = alarmedStepsRef.current = '';
+      return;
+    }
+    // The emergency steps have been read out already. Only the rest is new.
+    const answer = newestAnswerRef.current?.innerText ?? '';
+    const steps = alarmedStepsRef.current;
+    readOut.textContent = withPauses(answer.startsWith(steps) ? answer.slice(steps.length) : answer);
+    const timer = window.setTimeout(() => {
+      alarm.textContent = readOut.textContent = '';
+    }, READ_OUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isLoading]);
+  useEffect(() => {
+    if (!safetyNotice || !alarmRef.current) return;
+    alarmedStepsRef.current = safetyNoticeRef.current?.innerText ?? '';
+    alarmRef.current.textContent = withPauses(alarmedStepsRef.current);
+  }, [safetyNotice]);
+
   // `isLoading` mirrored into a ref, so an async caller that captured
   // `sendMessage` once still reads a value that is current at await time
   // rather than at capture time.
@@ -906,10 +955,19 @@ export default function Home() {
     setDeferredPrompt(null);
   };
 
+  // Stop, a suggestion, Try again and New chat go away with their own click, and
+  // the focus of a student who works with the keyboard went away with them.
+  const keepKeyboardFocus = () => {
+    if (hasRealKeyboard() && document.activeElement?.matches(':focus-visible')) {
+      chatInputRef.current?.focus();
+    }
+  };
+
   // Stop owns the whole visible lifecycle and immediately removes an empty
   // assistant placeholder. Clearing the active request prevents an older
   // aborted request from settling a newer request's loading state.
   const stopGeneration = () => {
+    keepKeyboardFocus();
     triggerHaptic('warning');
     const activeRequest = activeRequestRef.current;
     activeRequest?.controller.abort();
@@ -945,6 +1003,7 @@ export default function Home() {
   // it grew long the only way out was a new tab. A new chat also cancels any
   // answer still on its way, so it cannot land in the fresh thread.
   const startNewChat = () => {
+    keepKeyboardFocus();
     activeRequestRef.current?.controller.abort();
     activeRequestRef.current = null;
     settledAnswerRef.current = null;
@@ -1168,7 +1227,7 @@ export default function Home() {
     // On a phone the on-screen keyboard covers the answer, so sending dismisses
     // it. With a mouse and a real keyboard there is nothing to dismiss, and
     // dropping focus forces a click before every follow-up question.
-    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    if (hasRealKeyboard()) {
       chatInputRef.current?.focus();
     } else {
       chatInputRef.current?.blur();
@@ -1177,6 +1236,7 @@ export default function Home() {
   };
 
   const handleSuggestionClick = (q: string) => {
+    keepKeyboardFocus();
     sendMessage(q);
   };
 
@@ -1185,6 +1245,7 @@ export default function Home() {
     // With another answer in flight sendMessage refuses, so removing the
     // failed turn first used to delete the question and send nothing.
     if (isLoadingRef.current || activeRequestRef.current) return;
+    keepKeyboardFocus();
     const retryHistory = messages.filter(
       (message) =>
         message.id !== failedMessage.id && message.id !== failedMessage.retryUserMessageId
@@ -1293,7 +1354,7 @@ export default function Home() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-white">
               <Bot className="h-5 w-5" />
             </div>
-            <span className="text-lg font-semibold tracking-tight">RockyGPT</span>
+            <h1 className="text-lg font-semibold tracking-tight">RockyGPT</h1>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -1353,7 +1414,7 @@ export default function Home() {
                 style={{ animationDelay: '40ms' }}
               >
                 <p className="text-muted-foreground text-lg">Hi roadrunner</p>
-                <h1 className="text-3xl font-semibold tracking-tight">What can I help with?</h1>
+                <h2 className="text-3xl font-semibold tracking-tight">What can I help with?</h2>
               </div>
 
               <div className="space-y-3">
@@ -1413,16 +1474,23 @@ export default function Home() {
                 key={m.id}
                 ref={index === lastQuestion ? lastQuestionRef : undefined}
                 className={`flex flex-col gap-4 ${m.role === 'user' ? 'items-end' : 'items-start w-full'}`}
-                style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 160px' }}
+                // The browser leaves out messages far off the screen. The newest one stays,
+                // because words that are not drawn can't be read out.
+                style={{
+                  contentVisibility: index === messages.length - 1 ? 'visible' : 'auto',
+                  containIntrinsicSize: 'auto 160px',
+                }}
               >
                 {m.role === 'user' ? (
                   <div className="max-w-[80%]">
+                    <h2 className="sr-only">You said</h2>
                     <div className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[15px] whitespace-pre-wrap [overflow-wrap:anywhere]">
                       {m.content}
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3 w-full">
+                    <h2 className="sr-only">RockyGPT said</h2>
                     <div className="flex items-end gap-3">
                       <Sparkles className="h-5 w-5 text-white" />
                       <div className="flex items-center gap-2">
@@ -1487,6 +1555,7 @@ export default function Home() {
                     ) : (
                       <div className="space-y-4">
                         <div
+                          ref={index === messages.length - 1 ? newestAnswerRef : undefined}
                           aria-busy={m.isTyping || undefined}
                           className={`text-[15px] leading-7 text-foreground prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere] ${
                             m.isTyping ? 'rocky-answer-typing' : ''
@@ -1558,15 +1627,18 @@ export default function Home() {
                 {/*
                   Verified, code-written guidance, sent as soon as the Brain sees
                   danger: it waited for the whole answer before (29 s on 09-29).
-                  It sits outside the polite status, so progress updates don't
-                  re-announce it, and it is never labelled a draft.
+                  A screen reader hears it from the hidden alarm below. It is
+                  never labelled a draft.
                 */}
                 {safetyNotice && (
-                  <div
-                    role="alert"
+                  <section
+                    aria-label="Emergency steps"
                     className="w-full rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm font-semibold leading-6 text-foreground"
                   >
-                    <div className="prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere]">
+                    <div
+                      ref={safetyNoticeRef}
+                      className="prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere]"
+                    >
                       <AnswerMarkdown content={safetyNotice.answer} />
                     </div>
                     {safetyNotice.citations.length > 0 && (
@@ -1574,7 +1646,7 @@ export default function Home() {
                         <SourceLinks citations={safetyNotice.citations} />
                       </div>
                     )}
-                  </div>
+                  </section>
                 )}
                 <div role="status" aria-live="polite" aria-atomic="true" className="flex min-w-0 items-start gap-2.5 py-1">
                   <Sparkles className="h-5 w-5 text-[#f4a8b5] animate-thinking-star shrink-0" />
@@ -1601,6 +1673,8 @@ export default function Home() {
             )}
         </div>
       </main>
+      <div ref={alarmRef} role="alert" className="sr-only" />
+      <div ref={readOutRef} role="status" aria-live="polite" className="sr-only" />
 
       {/* Campus Quick Actions Hub (Full screen height above prompt area) */}
       {isActionMenuOpen && (
@@ -1727,7 +1801,8 @@ export default function Home() {
       )}
 
       {/* Input Area */}
-      <div
+      <section
+        aria-label="Ask a question"
         className={`fixed inset-x-0 bottom-0 z-[70] bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
       >
         <div className="mx-auto flex max-w-2xl min-w-0 items-center gap-2 sm:gap-3">
@@ -1789,7 +1864,7 @@ export default function Home() {
             Built for Roadrunners. Ask, explore, and verify.
           </p>
         </div>
-      </div>
+      </section>
 
       <PrintModal isOpen={isPrintModalOpen} onClose={() => setIsPrintModalOpen(false)} />
       <SafetyModal isOpen={isSafetyModalOpen} onClose={() => setIsSafetyModalOpen(false)} />
@@ -1839,9 +1914,9 @@ function IOSInstallInstructions({ onClose }: { onClose: () => void }) {
         className="bg-background rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-border"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 id="ios-install-title" className="text-lg font-bold mb-3">
+        <h2 id="ios-install-title" className="text-lg font-bold mb-3">
           Add RockyGPT to your Home Screen
-        </h3>
+        </h2>
         <ol className="mb-5 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
             In Safari, tap the <span className="font-medium text-foreground">Share</span> button

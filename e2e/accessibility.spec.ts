@@ -42,15 +42,20 @@ async function expectNoHighImpactAxeFindings(page: Page, context: string) {
   // running samples half-faded text — it reported sky-300 as #487a90 — and
   // fails contrast on colours the page never actually settles at. Wait for the
   // finite animations to stop; looping ones (pulses, the thinking star) never
-  // finish and must not be waited on.
-  await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => {
-      const iterations = animation.effect?.getTiming().iterations ?? 1;
-      return iterations === Infinity || animation.playState !== 'running';
-    })
+  // finish and must not be waited on. Behind the loading screen nothing has
+  // started to move yet, so the header must be there too.
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector('header')!).opacity === '1' &&
+      document.getAnimations().every((animation) => {
+        const iterations = animation.effect?.getTiming().iterations ?? 1;
+        return iterations === Infinity || animation.playState !== 'running';
+      })
   );
 
-  await page.addScriptTag({ content: axeCore.source });
+  // Not addScriptTag: it takes the blame for any other script that the page's
+  // own security policy stops at that moment.
+  await page.evaluate(axeCore.source);
   const results = (await page.evaluate(async () => {
     const axe = (
       window as typeof window & {
@@ -148,7 +153,7 @@ test('primary chat flow works entirely by keyboard and passes Axe', async ({ pag
   await page.keyboard.press('Enter');
 
   await expect(page.getByText(CHAT_QUESTION, { exact: true })).toBeVisible();
-  await expect(page.getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
   // Follow-ups sit in the conversation under the answer they follow, so they
   // cover nothing and stay put while a student types their own question.
   const followUp = page
@@ -296,7 +301,7 @@ test('a long answer is shown from its start', async ({ page }) => {
 
   await submitChatQuestion(page);
   await expect(copyButtons).toHaveCount(1);
-  await expect(page.getByText(directAnswer)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('main').getByText(directAnswer)).toBeInViewport({ ratio: 1 });
   await expect(copyButtons.first()).not.toBeInViewport();
   const question = await page.getByText(CHAT_QUESTION).boundingBox();
   expect(question!.y).toBeGreaterThanOrEqual(headerBottom);
@@ -305,7 +310,7 @@ test('a long answer is shown from its start', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('thx');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
   await expect(copyButtons).toHaveCount(2);
-  await expect(page.getByText('You are welcome.')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('main').getByText('You are welcome.')).toBeInViewport({ ratio: 1 });
   await expect(copyButtons.nth(1)).toBeInViewport();
 });
 
@@ -389,7 +394,7 @@ for (const failure of [
       await expect(retry).toBeEnabled({ timeout: 5_000 });
     }
     await retry.click();
-    await expect(page.getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
     await expect(alert).toBeHidden();
     expect(attempts).toBe(2);
   });
@@ -438,6 +443,6 @@ test('network failure explains the connection problem and can be retried', async
   await expect(alert).not.toContainText(/failed to fetch|networkerror/i);
 
   await alert.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
   expect(attempts).toBe(2);
 });
