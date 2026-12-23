@@ -48,7 +48,6 @@ function resolveReportUri(value = process.env.ROCKY_CSP_REPORT_URI): string | un
 /**
  * Builds the application CSP. The two unsafe-inline allowances are currently
  * required by Next.js bootstrap/style tags and the app's React style props.
- * Remote images are data-driven, while frames are limited to the campus map.
  */
 export function buildContentSecurityPolicy(options: SecurityHeaderOptions = {}): string {
   const isDevelopment = (options.nodeEnv ?? process.env.NODE_ENV) !== 'production';
@@ -64,13 +63,7 @@ export function buildContentSecurityPolicy(options: SecurityHeaderOptions = {}):
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     `connect-src 'self'${isDevelopment ? ' ws: wss:' : ''}`,
-    // Both campus-map hosts, because the college's own URL crosses between
-    // them. `www.ramapo.edu/map/` is a stub whose whole body is a meta-refresh
-    // to `map.ramapo.edu`, so allowing only the first framed a page that
-    // immediately navigated somewhere blocked, and every map — all five layers
-    // and all 207 locations, which still carry the old path — drew blank.
-    // Named hosts, not a wildcard: this is the map and nothing else.
-    "frame-src https://www.ramapo.edu https://map.ramapo.edu",
+    "frame-src 'none'",
     "media-src 'self' blob:",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -97,10 +90,8 @@ export function buildSecurityHeaders(options: SecurityHeaderOptions = {}): Secur
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     {
       key: 'Permissions-Policy',
-      // RockyGPT requests location only after a user presses "Where am I?",
-      // and keeps it: the coordinates go into the map's url rather than to the
-      // map itself, so the embed is delegated nothing.
-      value: 'camera=(), geolocation=(self), microphone=(), payment=(), usb=()',
+      // RockyGPT uses none of these, so no page of it may even ask.
+      value: 'camera=(), geolocation=(), microphone=(), payment=(), usb=()',
     },
   ];
 

@@ -359,6 +359,8 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
         <ol className="mb-3 list-decimal space-y-1 pl-6 marker:text-muted-foreground" {...domProps(props)} />
       ),
       li: ({ ...props }) => <li className="pl-1 leading-7" {...domProps(props)} />,
+      // An answer never loads a picture, because its address can come from anywhere. Its words stay.
+      img: ({ alt }) => <>{alt}</>,
       a: ({ href, children, ...props }) => {
         const textContent =
           typeof children === 'string'
@@ -396,12 +398,12 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
             </a>
           );
         }
+        // An address that is not safe ("javascript:…") arrives here empty.
+        if (!href) return <>{children}</>;
         const safeHref =
-          href?.startsWith('http://') ||
-          href?.startsWith('https://') ||
-          href?.startsWith('tel:') ||
-          href?.startsWith('mailto:') ||
-          href?.startsWith('#')
+          href.startsWith('http://') ||
+          href.startsWith('https://') ||
+          href.startsWith('#')
             ? href
             : `https://${href}`;
 
