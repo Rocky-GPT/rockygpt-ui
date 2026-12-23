@@ -1635,7 +1635,7 @@ export default function Home() {
                   {
                     icon: Printer,
                     label: 'Print Locations',
-                    desc: 'Wepa cloud printing kiosks',
+                    desc: 'Fishbowl & Learning Commons',
                     action: () => setIsPrintModalOpen(true),
                     color: 'text-[#f4a8b5] bg-[#4d161d]/80 border-[#8E0A26]/40',
                   },
