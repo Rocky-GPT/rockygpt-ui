@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.3',
+    released: '2026-12-23',
+    summary:
+      'An answer can no longer load a picture from another website, and a link with an unsafe address is plain text. The site can no longer ask for your location, because the map that needed it is gone. Nothing looks different, and answers are unchanged.',
+  },
+  {
     version: 'v4.1.2',
     released: '2026-12-23',
     summary:
