@@ -11,6 +11,9 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { DiningFilter } from "@/components/DiningFilter";
+import { diningIsHidden } from "@/lib/dining-filter";
+import { brainAddress } from "@/lib/services";
 import "@/app/globals.css";
 
 const geistSans = Geist({
@@ -67,7 +70,7 @@ export const viewport = {
 /**
  * Root document layout with app metadata, theme support, and global styles.
  */
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -77,7 +80,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {children}
+        <DiningFilter hidden={await diningIsHidden(brainAddress().url)}>{children}</DiningFilter>
         <Analytics />
         <SpeedInsights />
       </body>

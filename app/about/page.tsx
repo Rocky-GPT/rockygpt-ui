@@ -12,7 +12,9 @@ import {
   Users,
   Utensils,
 } from 'lucide-react';
-import { cantRead, cantReadCheckedAt, robotRules, whyLabel } from '@/lib/cant-read';
+import { cantRead, cantReadCheckedAt, cantReadDining, robotRules, whyLabel } from '@/lib/cant-read';
+import { diningIsHidden } from '@/lib/dining-filter';
+import { brainAddress } from '@/lib/services';
 import { formatVersionReleased, versions } from '@/lib/versions';
 
 export const dynamic = 'force-dynamic';
@@ -70,6 +72,7 @@ export default async function AboutPage({
   // The onboarding modal opens this in its own tab, where "back" would strand
   // the reader on a second copy of the app instead of returning them.
   const openedInNewTab = (await searchParams).from === 'onboarding';
+  const diningHidden = await diningIsHidden(brainAddress().url);
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -145,7 +148,9 @@ export default async function AboutPage({
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold">{label}</h3>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{desc}</p>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    {label === 'Dining' && diningHidden ? 'Where to eat and meal plans' : desc}
+                  </p>
                 </div>
               </article>
             ))}
@@ -158,7 +163,7 @@ export default async function AboutPage({
           </h2>
           <p className="leading-7 text-muted-foreground">
             RockyGPT answers from official campus information that is collected and refreshed on a
-            schedule — dining menus, shuttle timetables, the building and room directory, faculty
+            schedule — {diningHidden ? '' : 'dining menus, '}shuttle timetables, the building and room directory, faculty
             listings, the academic calendar and the student organization directory. Answers cite
             what they were drawn from, so you can check the source rather than take Rocky at its
             word.
@@ -184,6 +189,8 @@ export default async function AboutPage({
             Some Ramapo pages ask robots to stay out, and some need your own sign-in. Rocky follows
             those rules, so it can&apos;t answer from these pages. When a question needs one of them,
             Rocky tells you where to look.
+            {!diningHidden &&
+              " One exception while Rocky is being tested: the dining site asks robots to stay out, too, and Rocky still reads its menus and hours."}
           </p>
           <p className="mt-4 inline-flex rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
             Checked&nbsp;
@@ -192,7 +199,7 @@ export default async function AboutPage({
             </time>
           </p>
           <ul className="mt-5 grid gap-3">
-            {cantRead.map((source) => (
+            {(diningHidden ? [cantReadDining, ...cantRead] : cantRead).map((source) => (
               <li
                 key={source.title}
                 className="grid gap-1.5 rounded-2xl border border-border bg-muted/35 p-4"

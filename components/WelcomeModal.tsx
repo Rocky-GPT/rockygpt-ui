@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useDiningHidden } from '@/components/DiningFilter';
 import { useAccessibleDialog } from '@/components/useAccessibleDialog';
+import { roleQuestions, type UserRole } from '@/lib/example-questions';
 import {
   Utensils,
   Bus,
@@ -34,14 +36,6 @@ import {
   ExternalLink,
   X,
 } from 'lucide-react';
-
-export type UserRole =
-  | 'current_student'
-  | 'incoming_student'
-  | 'alumni'
-  | 'staff_faculty'
-  | 'parent'
-  | 'other';
 
 interface WelcomeModalProps {
   isOpen: boolean;
@@ -119,53 +113,6 @@ const ROLES_LIST = [
   },
 ];
 
-const ROLE_PROMPTS: Record<UserRole, string[]> = {
-  current_student: [
-    "yo what's on the menu at birch today",
-    "when does the next shuttle pull up to the train station",
-    "any campus events with free food this week",
-    "where's the best hidden quiet study spot on campus",
-    "how do i get to the csi office in the student center",
-    "is dunkin open rn in the library and can i use flex",
-  ],
-  incoming_student: [
-    "what's freshman dorm life & roommate selection like?",
-    "how do meal swipes and flex dollars actually work?",
-    "what are the biggest campus traditions and clubs to join?",
-    "how do i find my classrooms in the academic wings before day 1?",
-    "what should i pack for move-in day at Bischoff or Mackin?",
-    "what are the most fun things to do around Mahwah on weekends?",
-  ],
-  alumni: [
-    "How do I request official transcripts or degree verification?",
-    "What alumni career networking and Homecoming events are coming up?",
-    "Can alumni still use the Potter Library and Bradley Center gym?",
-    "How do I connect with the Ramapo Alumni Mentor network?",
-    "What has changed on campus since the new Adler Center opened?",
-  ],
-  staff_faculty: [
-    "What are today's dining specials and campus cafe hours?",
-    "When are key academic deadlines, add/drop, and final grading dates?",
-    "Where is the nearest faculty print kiosk and IT Help Desk?",
-    "What is the Public Safety dispatch line and emergency contact?",
-    "How do I reserve a meeting room or conference space in ASB?",
-  ],
-  parent: [
-    "Where is designated visitor parking when coming to visit campus?",
-    "What campus safety resources and 24/7 security escorts are available?",
-    "When is Family Day and graduation Commencement ceremony?",
-    "How can I add funds to my student's flex account or check meal plans?",
-    "What health and counseling services are available for students?",
-  ],
-  other: [
-    "How do I navigate between academic wings and the student center?",
-    "Are the scenic campus walking trails and Potter Library open to the public?",
-    "Where is the Bradley Center athletic complex and visitor parking?",
-    "What campus performances, art galleries, and events are open to guests?",
-    "Where can campus visitors grab coffee or lunch on campus?",
-  ],
-};
-
 const FEATURE_TABS = ['dining', 'shuttles', 'map', 'clubs'] as const;
 
 export function WelcomeModal({
@@ -173,6 +120,7 @@ export function WelcomeModal({
   onClose,
   onSelectPrompt,
 }: WelcomeModalProps) {
+  const diningHidden = useDiningHidden();
   const [step, setStep] = useState<OnboardingStep>(1);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
   const [activeDemoTab, setActiveDemoTab] = useState<'dining' | 'shuttles' | 'map' | 'clubs'>('dining');
@@ -326,8 +274,12 @@ export function WelcomeModal({
                     <Utensils className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold leading-snug text-foreground">Live Dining</div>
-                    <div className="text-[10px] leading-snug text-muted-foreground">Birch menus & cafes</div>
+                    <div className="text-xs font-semibold leading-snug text-foreground">
+                      {diningHidden ? 'Campus Dining' : 'Live Dining'}
+                    </div>
+                    <div className="text-[10px] leading-snug text-muted-foreground">
+                      {diningHidden ? 'Places & meal plans' : 'Birch menus & cafes'}
+                    </div>
                   </div>
                 </div>
 
@@ -489,7 +441,7 @@ export function WelcomeModal({
                     {activeDemoTab === 'clubs' && 'Student Clubs & CSI Events'}
                   </span>
                   <span className="text-[10px] rounded-full bg-[#8a2432]/20 text-[#f4a8b5] px-2 py-0.5 border border-[#8a2432]/40 font-medium shrink-0">
-                    {activeDemoTab === 'dining' && "Today's Menu"}
+                    {activeDemoTab === 'dining' && (diningHidden ? 'Meal Plans' : "Today's Menu")}
                     {activeDemoTab === 'shuttles' && 'Schedules'}
                     {activeDemoTab === 'map' && 'Campus Map'}
                     {activeDemoTab === 'clubs' && 'Event Schedules'}
@@ -501,22 +453,28 @@ export function WelcomeModal({
                   {activeDemoTab === 'dining' && (
                     <>
                       <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
-                        Daily station menus, meal swipe eligibility, dietary filters, and real-time cafe hours across campus.
+                        {diningHidden
+                          ? "Where to eat on campus, meal plans, meal swipes and flex dollars. For today's menu, Rocky links to the dining site."
+                          : 'Daily station menus, meal swipe eligibility, dietary filters, and real-time cafe hours across campus.'}
                       </p>
 
                       {/* 2x2 Equalized Capability Grid */}
                       <div className="grid grid-cols-2 gap-1.5 py-0.5">
                         <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Utensils className="h-3 w-3 text-[#f4a8b5] shrink-0" />
-                          <span className="truncate">Daily Specials</span>
+                          <span className="truncate">{diningHidden ? 'Places to Eat' : 'Daily Specials'}</span>
                         </span>
                         <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <CreditCard className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Meal Swipes</span>
                         </span>
                         <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-[#f4a8b5] inline-flex items-center gap-1.5 font-medium truncate">
-                          <Leaf className="h-3 w-3 text-[#f4a8b5] shrink-0" />
-                          <span className="truncate">Vegan / Halal</span>
+                          {diningHidden ? (
+                            <ShoppingBag className="h-3 w-3 text-[#f4a8b5] shrink-0" />
+                          ) : (
+                            <Leaf className="h-3 w-3 text-[#f4a8b5] shrink-0" />
+                          )}
+                          <span className="truncate">{diningHidden ? 'Flex Dollars' : 'Vegan / Halal'}</span>
                         </span>
                         <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Coffee className="h-3 w-3 text-[#f4a8b5] shrink-0" />
@@ -526,7 +484,7 @@ export function WelcomeModal({
 
                       <div className="flex items-center gap-1.5 text-xs truncate">
                         <span className="text-muted-foreground shrink-0 text-[11px]">Try asking:</span>
-                        <span className="font-medium text-[#f4a8b5] italic truncate">“yo what’s birch serving for lunch rn”</span>
+                        <span className="font-medium text-[#f4a8b5] italic truncate">{diningHidden ? '“how much is the cheapest meal plan”' : '“yo what’s birch serving for lunch rn”'}</span>
                       </div>
                     </>
                   )}
@@ -668,7 +626,7 @@ export function WelcomeModal({
           {step === 5 && (
             <div className="space-y-3">
               <div className="flex flex-col gap-2">
-                {(userRole ? ROLE_PROMPTS[userRole] : ROLE_PROMPTS.current_student).map((prompt, index) => (
+                {roleQuestions(userRole ?? 'current_student', diningHidden).map((prompt, index) => (
                   <button
                     key={prompt}
                     type="button"
