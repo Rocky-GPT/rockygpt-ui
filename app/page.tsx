@@ -429,11 +429,14 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
       thead: ({ ...props }) => <thead className="bg-muted/50" {...domProps(props)} />,
       th: ({ ...props }) => (
         <th
-          className="border border-border/50 px-4 py-2 text-left font-bold"
+          className="border border-border/50 px-2.5 py-2 text-left font-bold [overflow-wrap:normal] sm:px-4"
           {...domProps(props)}
         />
       ),
-      td: ({ ...props }) => <td className="border border-border/50 px-4 py-2" {...domProps(props)} />,
+      // A narrow column would break "Graduation" into "Gr ad ua tio n". The table can scroll instead.
+      td: ({ ...props }) => (
+        <td className="border border-border/50 px-2.5 py-2 [overflow-wrap:normal] sm:px-4" {...domProps(props)} />
+      ),
     }),
     []
   );

@@ -228,6 +228,45 @@ test('layout reflows at a 200% zoom-equivalent viewport', async ({ page }, testI
   await expectNoHighImpactAxeFindings(page, '200-percent-zoom-reflow');
 });
 
+test('a wide table keeps its words whole', async ({ page }) => {
+  // 12-22: next to a long cell, "Graduation" stood in five lines: "Gr ad ua tio n".
+  const longCell = 'Applications received later are not listed in the program. '.repeat(8);
+  await page.unroute('**/api/chat');
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'wide-table-test',
+        answer:
+          '| Graduation Term | Application Deadline | Conferral of Degrees | Diploma |\n' +
+          `| --- | --- | --- | --- |\n| Spring | April 1 | June 20 | Late July. ${longCell}|`,
+        citations: [],
+        uiActions: [],
+        suggestedQuestions: [],
+      }),
+    })
+  );
+  await submitChatQuestion(page);
+  await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
+
+  const linesOfFirstWord = await page
+    .getByRole('columnheader', { name: 'Graduation Term' })
+    .evaluate((cell) => {
+      const word = document.createRange();
+      word.setStart(cell.firstChild!, 0);
+      word.setEnd(cell.firstChild!, 'Graduation'.length);
+      return word.getClientRects().length;
+    });
+  expect(linesOfFirstWord).toBe(1);
+
+  const { pageWidth, viewportWidth } = await page.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    pageWidth: document.documentElement.scrollWidth,
+  }));
+  expect(pageWidth).toBeLessThanOrEqual(viewportWidth + 1);
+});
+
 // Whether the server's own words reach the alert depends on the code, not the
 // status. `SERVICE_UNAVAILABLE` is the generic one — it is what a planner
 // failure and an unreachable dependency both land on, so its message is as
