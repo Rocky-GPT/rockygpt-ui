@@ -267,6 +267,48 @@ test('a wide table keeps its words whole', async ({ page }) => {
   expect(pageWidth).toBeLessThanOrEqual(viewportWidth + 1);
 });
 
+test('a long answer is shown from its start', async ({ page }) => {
+  // 12-23: the chat followed an answer to its end. On a phone the first sentence, which is
+  // the answer itself, was off the screen whenever the page's own words came below it.
+  const directAnswer = 'Submit the online form of the Registrar to switch your major.';
+  const answers = [
+    `${directAnswer}\n\n${"The Registrar’s page says a lot more about it. ".repeat(150)}`,
+    'You are welcome.',
+  ];
+  await page.unroute('**/api/chat');
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'long-answer-test',
+        answer: answers.shift(),
+        citations: [],
+        uiActions: [],
+        suggestedQuestions: [],
+      }),
+    })
+  );
+  const copyButtons = page.getByRole('button', { name: 'Copy answer' });
+  const headerBottom = await page
+    .getByRole('banner')
+    .evaluate((header) => header.getBoundingClientRect().bottom);
+
+  await submitChatQuestion(page);
+  await expect(copyButtons).toHaveCount(1);
+  await expect(page.getByText(directAnswer)).toBeInViewport({ ratio: 1 });
+  await expect(copyButtons.first()).not.toBeInViewport();
+  const question = await page.getByText(CHAT_QUESTION).boundingBox();
+  expect(question!.y).toBeGreaterThanOrEqual(headerBottom);
+
+  // A short answer after it is shown whole, down to its buttons.
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('thx');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(copyButtons).toHaveCount(2);
+  await expect(page.getByText('You are welcome.')).toBeInViewport({ ratio: 1 });
+  await expect(copyButtons.nth(1)).toBeInViewport();
+});
+
 // Whether the server's own words reach the alert depends on the code, not the
 // status. `SERVICE_UNAVAILABLE` is the generic one — it is what a planner
 // failure and an unreachable dependency both land on, so its message is as

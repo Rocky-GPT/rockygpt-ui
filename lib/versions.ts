@@ -20,7 +20,7 @@ export const versions: Version[] = [
     version: 'v4.1.0',
     released: '2026-12-23',
     summary:
-      'RockyGPT remembers much more of a long chat: about 40 of your questions instead of 11. So you can come back to something you asked much earlier. Words in a table are no longer cut in the middle on a phone.',
+      'RockyGPT remembers much more of a long chat: about 40 of your questions instead of 11. So you can come back to something you asked much earlier. A long answer now shows its beginning, not its end. Words in a table are no longer cut in the middle on a phone.',
   },
   {
     version: 'v4.0.0',
