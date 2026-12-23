@@ -143,6 +143,32 @@ const server = createServer((request, response) => {
       return;
     }
 
+    if (lastMessage?.content.startsWith('__mock_v4_safety_')) {
+      // v4 sends the same block as its first text, and then goes on working (12-23).
+      const steps =
+        'If you or someone else is in danger right now, call 911.\n\n' +
+        'Ramapo Public Safety (24/7 Emergency): 201-684-6666';
+      const rest = '\n\nA box with naloxone hangs in the lobby of Laurel Hall.';
+      const frame = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+      response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+      response.write(frame('delta', { text: steps }));
+      response.write(frame('status', { stage: 'searching' }));
+      setTimeout(() => {
+        if (lastMessage.content === '__mock_v4_safety_broken__') {
+          response.destroy();
+          return;
+        }
+        response.write(frame('delta', { text: rest }));
+        response.end(frame('result', {
+          answer: steps + rest,
+          status: 'partial',
+          citations: [{ id: 'c1', title: 'Public Safety', url: 'https://www.ramapo.edu/publicsafety/' }],
+          request_id: 'mock-v4-safety',
+        }));
+      }, 2_500);
+      return;
+    }
+
     json(response, 200, {
       requestId: 'mock-success',
       answer: `Answer for: ${lastMessage?.content ?? ''}`,

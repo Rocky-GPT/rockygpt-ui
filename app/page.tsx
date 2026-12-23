@@ -187,6 +187,7 @@ function chatClientToken(): string {
 
 async function revealAnswer(
   answer: string,
+  shown: string,
   signal: AbortSignal,
   onProgress: (content: string) => void
 ): Promise<boolean> {
@@ -200,9 +201,12 @@ async function revealAnswer(
     ANSWER_REVEAL_MIN_CHARS,
     Math.ceil(characters.length / ANSWER_REVEAL_MAX_STEPS)
   );
-  let visible = '';
+  // Emergency steps that are on the screen already stay there. Only the rest types.
+  const start = answer.startsWith(shown) ? Array.from(shown).length : 0;
+  let visible = characters.slice(0, start).join('');
+  if (visible) onProgress(visible);
 
-  for (let index = 0; index < characters.length; index += charactersPerStep) {
+  for (let index = start; index < characters.length; index += charactersPerStep) {
     if (signal.aborted) return false;
     await new Promise<void>((resolve) => window.setTimeout(resolve, ANSWER_REVEAL_INTERVAL_MS));
     if (signal.aborted) return false;
@@ -1002,6 +1006,7 @@ export default function Home() {
     activeRequestRef.current = { controller, assistantMessageId };
     const isCurrent = () =>
       !controller.signal.aborted && activeRequestRef.current?.controller === controller;
+    const early: { safety?: ChatSafety } = {};
 
     try {
       const chatRequest = buildChatRequest(historyMessages, userMessage);
@@ -1027,13 +1032,11 @@ export default function Home() {
         },
         {
           onSafety: (safety) => {
+            early.safety = safety;
             if (isCurrent()) setSafetyNotice(safety);
           },
         }
       );
-      // The final answer opens with the same block, and a failure carries its
-      // own emergency help, so the early notice never shows twice.
-      if (isCurrent()) setSafetyNotice(null);
       if (!response.ok) {
         throw await chatFailureFromResponse(response);
       }
@@ -1074,8 +1077,10 @@ export default function Home() {
         })
       );
 
+      // The answer opens with the block that the early notice showed, so it takes its place.
       const revealCompleted = await revealAnswer(
         finalAnswer,
+        early.safety?.answer ?? '',
         controller.signal,
         (partialAnswer) => {
           setMessages((prev) =>
@@ -1102,7 +1107,6 @@ export default function Home() {
         requestAnimationFrame(() => triggerHaptic('nudge', 1));
       }
     } catch (error: unknown) {
-      if (isCurrent()) setSafetyNotice(null);
       if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
         setMessages((prev) =>
           prev.flatMap((msg) => {
@@ -1137,8 +1141,9 @@ export default function Home() {
               requestId: requestFailure.requestId,
               isError: true,
               resources: requestFailure.resources,
-              emergency: requestFailure.emergency,
-              emergencySources: requestFailure.emergencySources,
+              // A failure must not take away the steps that the student was reading.
+              emergency: early.safety?.answer ?? requestFailure.emergency,
+              emergencySources: early.safety?.citations ?? requestFailure.emergencySources,
               retryContent: requestFailure.retryable ? userMessage.content : undefined,
               retryUserMessageId: userMessage.id,
               retryAt: requestFailure.retryAt,
@@ -1150,6 +1155,7 @@ export default function Home() {
       if (settledAnswerRef.current?.id === assistantMessageId) settledAnswerRef.current = null;
       if (activeRequestRef.current?.controller === controller) {
         activeRequestRef.current = null;
+        setSafetyNotice(null);
         setLoading(false);
       }
     }
@@ -1433,7 +1439,7 @@ export default function Home() {
                         className="w-full rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm text-foreground"
                       >
                         {m.emergency && (
-                          <p className="mb-3 font-semibold leading-6">
+                          <p className="mb-3 whitespace-pre-line font-semibold leading-6">
                             {m.emergency}
                             {m.emergencySources?.map((source) => (
                               <a
