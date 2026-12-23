@@ -22,8 +22,17 @@ export const FAILED_TURN_MESSAGE = 'The previous request failed. No answer was d
  */
 export const MAX_HISTORY_MESSAGES = 80;
 export const MAX_HISTORY_CHARACTERS = 24_000;
-/** An old answer is clipped, not dropped: its opening is what later turns refer to. */
+/**
+ * The answer before the latest one and any old message of the student are clipped at this, not
+ * dropped: the opening is what later turns refer to.
+ */
 export const MAX_HISTORY_MESSAGE_CHARACTERS = 4_000;
+/** An older answer keeps its own words, without the pages it quoted. 0.2% are longer than this. */
+export const MAX_OLD_ANSWER_CHARACTERS = 1_000;
+/** What the student wrote before the window opens still travels, as one list this long. */
+export const MAX_EARLIER_CHARACTERS = 6_000;
+export const EARLIER_MESSAGES = 'Earlier in this chat I wrote these messages, oldest first:';
+export const EARLIER_ANSWERS = '[The answers to those messages are not sent again.]';
 /**
  * The latest answer goes whole: follow-ups point at its last lines ("the
  * exception at the end"), and final answers stay under 12,000 characters.
@@ -50,6 +59,27 @@ function clip(message: ChatMessageInput, limit: number): ChatMessageInput {
   };
 }
 
+/**
+ * v4 says its answer first and prints the pages behind it below, each as `[Title](link)`, two
+ * spaces and the quote on the next line. Brackets inside a title are escaped.
+ */
+const QUOTED_PAGE = /(?:^|\n\n)\[((?:\\.|[^\]\\\n])+)\]\(https?:\/\/\S+\) {2}\n/g;
+
+/**
+ * An older answer without its quotes. An answer has 2,328 characters on average and only 318 are
+ * its own words (1,582 answers, 12-22), so the quotes of eleven answers filled the whole window and
+ * the Brain forgot the rest of the chat. The names of the pages stay, because "that page" and "the
+ * club you showed me" point at them.
+ */
+function withoutQuotes(answer: ChatMessageInput): ChatMessageInput {
+  const pages = [...answer.content.matchAll(QUOTED_PAGE)];
+  const said = answer.content.slice(0, pages[0]?.index).trim();
+  if (pages.length === 0 || !said) return clip(answer, MAX_OLD_ANSWER_CHARACTERS);
+  const titles = [...new Set(pages.map((page) => page[1].split(' || ')[0].slice(0, 80)))].slice(0, 3);
+  const { content } = clip({ role: answer.role, content: said }, MAX_OLD_ANSWER_CHARACTERS);
+  return { role: answer.role, content: `${content}\n[quotes from ${titles.join('; ')} not sent again]` };
+}
+
 /** The exact body the page posts: omittedMessages only when something was left out. */
 function requestBody(messages: ChatMessageInput[], omittedMessages: number): ChatRequest {
   // An older Brain refuses unknown fields with 422, so a conversation that
@@ -61,26 +91,55 @@ export function requestBytes(request: ChatRequest): number {
   return encoder.encode(JSON.stringify(request)).byteLength;
 }
 
+/** What the student wrote before the window, as one exchange. The oldest go when it is too long. */
+function earlierMessages(older: ChatMessageInput[]): { exchange: ChatMessageInput[]; listed: number } {
+  const lines: string[] = [];
+  let room = MAX_EARLIER_CHARACTERS - EARLIER_MESSAGES.length;
+  for (const { content } of older.filter((message) => message.role === 'user').reverse()) {
+    const text = content.replace(/\s+/g, ' ').trim();
+    const line = `\n- ${text.length > 300 ? `${text.slice(0, 299)}…` : text}`;
+    if (line.length > room) break;
+    lines.unshift(line);
+    room -= line.length;
+  }
+  if (lines.length === 0) return { exchange: [], listed: 0 };
+  return {
+    exchange: [
+      { role: 'user', content: EARLIER_MESSAGES + lines.join('') },
+      { role: 'assistant', content: EARLIER_ANSWERS },
+    ],
+    listed: lines.length,
+  };
+}
+
+function fits(request: ChatRequest): boolean {
+  const characters = request.messages.reduce((total, message) => total + message.content.length, 0);
+  return request.messages.length <= MAX_HISTORY_MESSAGES
+    && characters <= MAX_HISTORY_CHARACTERS
+    && requestBytes(request) <= MAX_REQUEST_BYTES;
+}
+
 /**
- * Builds the chat request for a new question. Earlier messages that do not fit
- * are dropped oldest first and counted in omittedMessages, so the Brain knows
- * the conversation it sees is not the whole one the student can see.
+ * Builds the chat request for a new question. The two newest answers keep the pages they quoted.
+ * When the chat is still too long, everything before a window shrinks to a list of what the student
+ * wrote. omittedMessages counts what is nowhere in the request, so the Brain knows that the
+ * conversation it sees is not the whole one the student can see.
  */
 export function buildChatRequest(
   messages: readonly HistoryMessage[],
   currentUserMessage: ChatMessageInput
 ): ChatRequest {
-  let latestAnswer = -1;
-  messages.forEach((message, index) => {
-    if (message.role === 'assistant' && !message.isError && message.content) latestAnswer = index;
-  });
+  const answers = messages.flatMap((message, index) =>
+    message.role === 'assistant' && !message.isError && message.content ? [index] : []);
   const history = messages.flatMap<ChatMessageInput>((message, index) => {
     // Keep the failed turn's place without replaying support IDs or error details
     // as model instructions. Its user question remains available for follow-ups.
     if (message.isError) return [{ role: 'assistant', content: FAILED_TURN_MESSAGE }];
-    if (!message.content) return [];
-    const limit = index === latestAnswer ? MAX_LATEST_ANSWER_CHARACTERS : MAX_HISTORY_MESSAGE_CHARACTERS;
-    return [clip({ role: message.role, content: message.content }, limit)];
+    const { role, content } = message;
+    if (!content) return [];
+    if (index === answers.at(-1)) return [clip({ role, content }, MAX_LATEST_ANSWER_CHARACTERS)];
+    if (role === 'user' || index === answers.at(-2)) return [clip({ role, content }, MAX_HISTORY_MESSAGE_CHARACTERS)];
+    return [withoutQuotes({ role, content })];
   }).flatMap<ChatMessageInput>((message, index, sent) =>
     // Stop, or a reload in the middle of an answer, leaves a question without an answer. The Brain
     // refuses two questions in a row with 422, so every later question of that chat failed (12-22).
@@ -89,26 +148,12 @@ export function buildChatRequest(
       : [message]);
 
   const current: ChatMessageInput = { role: currentUserMessage.role, content: currentUserMessage.content };
-  let kept: ChatMessageInput[] = [];
-  let budget = MAX_HISTORY_CHARACTERS - current.content.length;
-  for (let index = history.length - 1; index >= 0; index -= 1) {
-    const message = history[index];
-    if (kept.length >= MAX_HISTORY_MESSAGES - 1 || message.content.length > budget) break;
-    kept.unshift(message);
-    budget -= message.content.length;
+  for (let start = 0; start <= history.length; start += 1) {
+    // The Brain requires a conversation to open with a user turn.
+    if (start < history.length && history[start].role !== 'user') continue;
+    const { exchange, listed } = earlierMessages(history.slice(0, start));
+    const request = requestBody([...exchange, ...history.slice(start), current], start - listed);
+    if (fits(request)) return request;
   }
-
-  // The Brain requires a conversation to open with a question, so a window
-  // that starts mid-exchange drops the orphaned answer.
-  const dropOrphan = () => {
-    while (kept.length > 0 && kept[0].role !== 'user') kept = kept.slice(1);
-  };
-  dropOrphan();
-  let request = requestBody([...kept, current], history.length - kept.length);
-  while (kept.length > 0 && requestBytes(request) > MAX_REQUEST_BYTES) {
-    kept = kept.slice(1);
-    dropOrphan();
-    request = requestBody([...kept, current], history.length - kept.length);
-  }
-  return request;
+  return requestBody([current], history.length);
 }

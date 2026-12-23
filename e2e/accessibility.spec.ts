@@ -228,6 +228,87 @@ test('layout reflows at a 200% zoom-equivalent viewport', async ({ page }, testI
   await expectNoHighImpactAxeFindings(page, '200-percent-zoom-reflow');
 });
 
+test('a wide table keeps its words whole', async ({ page }) => {
+  // 12-22: next to a long cell, "Graduation" stood in five lines: "Gr ad ua tio n".
+  const longCell = 'Applications received later are not listed in the program. '.repeat(8);
+  await page.unroute('**/api/chat');
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'wide-table-test',
+        answer:
+          '| Graduation Term | Application Deadline | Conferral of Degrees | Diploma |\n' +
+          `| --- | --- | --- | --- |\n| Spring | April 1 | June 20 | Late July. ${longCell}|`,
+        citations: [],
+        uiActions: [],
+        suggestedQuestions: [],
+      }),
+    })
+  );
+  await submitChatQuestion(page);
+  await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
+
+  const linesOfFirstWord = await page
+    .getByRole('columnheader', { name: 'Graduation Term' })
+    .evaluate((cell) => {
+      const word = document.createRange();
+      word.setStart(cell.firstChild!, 0);
+      word.setEnd(cell.firstChild!, 'Graduation'.length);
+      return word.getClientRects().length;
+    });
+  expect(linesOfFirstWord).toBe(1);
+
+  const { pageWidth, viewportWidth } = await page.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    pageWidth: document.documentElement.scrollWidth,
+  }));
+  expect(pageWidth).toBeLessThanOrEqual(viewportWidth + 1);
+});
+
+test('a long answer is shown from its start', async ({ page }) => {
+  // 12-23: the chat followed an answer to its end. On a phone the first sentence, which is
+  // the answer itself, was off the screen whenever the page's own words came below it.
+  const directAnswer = 'Submit the online form of the Registrar to switch your major.';
+  const answers = [
+    `${directAnswer}\n\n${"The Registrar’s page says a lot more about it. ".repeat(150)}`,
+    'You are welcome.',
+  ];
+  await page.unroute('**/api/chat');
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'long-answer-test',
+        answer: answers.shift(),
+        citations: [],
+        uiActions: [],
+        suggestedQuestions: [],
+      }),
+    })
+  );
+  const copyButtons = page.getByRole('button', { name: 'Copy answer' });
+  const headerBottom = await page
+    .getByRole('banner')
+    .evaluate((header) => header.getBoundingClientRect().bottom);
+
+  await submitChatQuestion(page);
+  await expect(copyButtons).toHaveCount(1);
+  await expect(page.getByText(directAnswer)).toBeInViewport({ ratio: 1 });
+  await expect(copyButtons.first()).not.toBeInViewport();
+  const question = await page.getByText(CHAT_QUESTION).boundingBox();
+  expect(question!.y).toBeGreaterThanOrEqual(headerBottom);
+
+  // A short answer after it is shown whole, down to its buttons.
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('thx');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(copyButtons).toHaveCount(2);
+  await expect(page.getByText('You are welcome.')).toBeInViewport({ ratio: 1 });
+  await expect(copyButtons.nth(1)).toBeInViewport();
+});
+
 // Whether the server's own words reach the alert depends on the code, not the
 // status. `SERVICE_UNAVAILABLE` is the generic one — it is what a planner
 // failure and an unreachable dependency both land on, so its message is as

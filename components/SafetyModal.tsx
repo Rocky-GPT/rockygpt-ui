@@ -9,7 +9,7 @@
 import { useEffect } from 'react';
 import { AlertTriangle, ExternalLink, Phone, Shield, X } from 'lucide-react';
 import { useAccessibleDialog } from '@/components/useAccessibleDialog';
-import { MODAL_OVERLAY, MODAL_PANEL_SHORT } from '@/components/modalShell';
+import { MODAL_OVERLAY, MODAL_PANEL } from '@/components/modalShell';
 
 interface ModalProps {
   isOpen: boolean;
@@ -41,7 +41,7 @@ export function SafetyModal({ isOpen, onClose }: ModalProps) {
         aria-modal="true"
         aria-label="Public Safety information"
         tabIndex={-1}
-        className={MODAL_PANEL_SHORT}>
+        className={MODAL_PANEL}>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-background">
           <div className="flex items-center gap-3">

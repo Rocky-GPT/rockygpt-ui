@@ -34,6 +34,63 @@ test('safety guidance shows while the answer is pending, and only once after it'
   expect(text.split('call 911').length - 1).toBe(1);
 });
 
+test('the steps of v4 show at once and stay when the answer comes', async ({ page }) => {
+  // 12-23: v4 sends them as its first text, and the page threw that away. "where is the narcan"
+  // showed "Fetching campus data…" until the whole answer was there.
+  await page.goto('/');
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_v4_safety_stream__');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  const steps = page.getByText('call 911.', { exact: false });
+  await expect(page.getByRole('alert').filter({ has: steps })).toBeVisible({ timeout: 1_500 });
+  await expect(page.getByText('Fetching campus data…')).toBeVisible();
+
+  // Typed anew, the steps would be gone for a moment.
+  const gone = page.evaluate(() => new Promise<boolean>((resolve) => {
+    const look = () => {
+      const text = document.querySelector('main')?.textContent ?? '';
+      if (!text.includes('call 911.')) resolve(true);
+      else if (text.includes('lobby of Laurel Hall.')) resolve(false);
+      else requestAnimationFrame(look);
+    };
+    look();
+  }));
+  expect(await gone).toBe(false);
+  await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
+  await expect(steps).toHaveCount(1);
+});
+
+test('a broken connection keeps the emergency steps', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_v4_safety_broken__');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  const failure = page.getByRole('alert').filter({ hasText: 'The connection ended' });
+  await expect(failure).toContainText('Ramapo Public Safety (24/7 Emergency): 201-684-6666');
+});
+
+test('the emergency steps stay on the screen when a long answer comes below them', async ({ page }) => {
+  // 12-23: the chat followed the answer to its end, and on a phone "Call 911" was gone.
+  const steps = '**Call 911 right now** and tell them where you are and what happened.';
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'long-safety-test',
+        answer: `${steps}\n\n${'The boxes with naloxone hang in the residence halls. '.repeat(120)}`,
+        citations: [],
+        uiActions: [],
+        suggestedQuestions: [],
+      }),
+    })
+  );
+  await page.goto('/');
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('my friend took pills, wheres narcan');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Copy answer' })).toHaveCount(1);
+  await expect(page.getByText('Call 911 right now')).toBeInViewport({ ratio: 1 });
+});
+
 test('stopping the reveal keeps the whole checked answer and its sources', async ({ page }) => {
   // 09-29: Stop during the reveal kept a fragment without sources or support
   // ID, and the next question replayed it as a whole answer.
