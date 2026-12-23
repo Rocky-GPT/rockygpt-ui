@@ -120,6 +120,7 @@ export async function readChatStream(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let text = '';
   try {
     while (true) {
       const { value, done } = await reader.read();
@@ -145,11 +146,12 @@ export async function readChatStream(
         ) {
           continue;
         }
-        if (event === 'delta') continue;
         const data: unknown = JSON.parse(lines.join('\n'));
         if (!data || typeof data !== 'object') throw new ChatStreamError();
         const payload = data as Record<string, unknown>;
-        if (event === 'progress') {
+        if (event === 'delta') {
+          if (typeof payload.text === 'string') text += payload.text;
+        } else if (event === 'progress') {
           const safety = readSafety(payload.safety);
           if (safety) options?.onSafety?.(safety);
           if (typeof payload.stage === 'string' && Object.hasOwn(CHAT_PROGRESS_LABELS, payload.stage)) {
@@ -158,6 +160,12 @@ export async function readChatStream(
             onProgress(CHAT_PROGRESS_LABELS[payload.stage], progressDetail(payload), draft);
           }
         } else if (event === 'status') {
+          // v4 sends only text that may be shown, and an answer comes whole, right before the
+          // result. Text with more work after it is the call-911 block. It was thrown away, so
+          // "where is the narcan" got it only with the answer (12-22 to 12-23).
+          const safety = readSafety({ answer: text });
+          text = '';
+          if (safety) options?.onSafety?.(safety);
           const mappedStage =
             payload.stage === 'searching'
               ? 'retrieving'
@@ -191,7 +199,9 @@ export async function readChatStream(
             const errorBody = {
               ...(typeof payload.request_id === 'string' ? { requestId: payload.request_id } : {}),
               error: {
-                code: 'UPSTREAM_ERROR',
+                // The chat limit answers before the stream starts. A 429 in it means that all
+                // places are taken, and that is not this student's doing.
+                code: errorStatus === 429 ? 'busy' : 'UPSTREAM_ERROR',
                 message: typeof payload.detail === 'string' ? payload.detail : 'Request failed.',
                 retryable: true,
               },
