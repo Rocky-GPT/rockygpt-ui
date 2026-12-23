@@ -34,6 +34,29 @@ test('safety guidance shows while the answer is pending, and only once after it'
   expect(text.split('call 911').length - 1).toBe(1);
 });
 
+test('the emergency steps stay on the screen when a long answer comes below them', async ({ page }) => {
+  // 12-23: the chat followed the answer to its end, and on a phone "Call 911" was gone.
+  const steps = '**Call 911 right now** and tell them where you are and what happened.';
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'long-safety-test',
+        answer: `${steps}\n\n${'The boxes with naloxone hang in the residence halls. '.repeat(120)}`,
+        citations: [],
+        uiActions: [],
+        suggestedQuestions: [],
+      }),
+    })
+  );
+  await page.goto('/');
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('my friend took pills, wheres narcan');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Copy answer' })).toHaveCount(1);
+  await expect(page.getByText('Call 911 right now')).toBeInViewport({ ratio: 1 });
+});
+
 test('stopping the reveal keeps the whole checked answer and its sources', async ({ page }) => {
   // 09-29: Stop during the reveal kept a fragment without sources or support
   // ID, and the next question replayed it as a whole answer.

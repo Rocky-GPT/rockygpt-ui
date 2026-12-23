@@ -815,7 +815,8 @@ export default function Home() {
 
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const actionMenuTriggerRef = useRef<HTMLButtonElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const lastQuestionRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState('');
   const activeRequestRef = useRef<ActiveChatRequest | null>(null);
@@ -1196,8 +1197,18 @@ export default function Home() {
     }
   };
 
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior });
+  // The first sentence is the answer, and the college's own words below it can
+  // fill three phone screens. So the view follows a growing answer only until
+  // its question reaches the top. It used to follow it to the end, and then the
+  // answer itself was off the screen (12-23).
+  const showLatest = (behavior: ScrollBehavior) => {
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const question = lastQuestionRef.current?.getBoundingClientRect().top;
+    const header = headerRef.current?.offsetHeight ?? 0;
+    const start = question === undefined ? end : window.scrollY + question - header - 16;
+    const target = Math.min(start, end);
+    // Never back up: a student may be reading on while the answer still types.
+    if (target > window.scrollY) window.scrollTo({ top: target, behavior });
   };
 
   useEffect(() => {
@@ -1207,10 +1218,10 @@ export default function Home() {
     if (messages.length === 0) return;
     const frame = window.requestAnimationFrame(() => {
       const latest = messages[messages.length - 1];
-      scrollToBottom(latest?.isTyping ? 'auto' : 'smooth');
+      showLatest(latest?.isTyping ? 'auto' : 'smooth');
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [messages, isLoading]);
+  }, [messages, isLoading, safetyNotice]);
 
   // Treat the campus actions popup as a keyboard-operable menu. Unlike the
   // full dialogs below it does not trap focus, but closing it always returns
@@ -1266,10 +1277,11 @@ export default function Home() {
     };
   }, [closeCampusActions, isActionMenuClosing, isActionMenuOpen]);
 
+  const lastQuestion = messages.findLastIndex((message) => message.role === 'user');
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip font-sans">
-      <header className={`sticky top-0 z-50 bg-background ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
+      <header ref={headerRef} className={`sticky top-0 z-50 bg-background ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
         <div className="container flex h-14 max-w-2xl mx-auto items-center justify-between px-4">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-white">
@@ -1393,6 +1405,7 @@ export default function Home() {
             return (
               <div
                 key={m.id}
+                ref={index === lastQuestion ? lastQuestionRef : undefined}
                 className={`flex flex-col gap-4 ${m.role === 'user' ? 'items-end' : 'items-start w-full'}`}
                 style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 160px' }}
               >
@@ -1580,7 +1593,6 @@ export default function Home() {
                 </div>
               </>
             )}
-          <div ref={messagesEndRef} />
         </div>
       </main>
 
