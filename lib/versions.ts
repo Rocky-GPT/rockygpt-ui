@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.2',
+    released: '2026-12-23',
+    summary:
+      'RockyGPT is easier to use with a screen reader: it reads the finished answer out loud, and a heading says who wrote each message. If you use the keyboard instead of a mouse, you keep your place after you pick a suggested question, press Stop, try again or start a new chat. Nothing looks different, and answers are unchanged.',
+  },
+  {
     version: 'v4.1.1',
     released: '2026-12-23',
     summary:
