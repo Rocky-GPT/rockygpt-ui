@@ -103,7 +103,7 @@ export function SafetyModal({ isOpen, onClose }: ModalProps) {
               <ExternalLink className="w-4 h-4 text-muted-foreground" />
             </a>
             <a
-              href="https://www.ramapo.edu/alert/"
+              href="https://www.ramapo.edu/publicsafety/campus-safety/rcnj-alerts/"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-muted/50 transition-colors text-sm"

@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.1',
+    released: '2026-12-23',
+    summary:
+      'The link to the emergency alerts in the Campus Safety window opens the right Ramapo page again. Answers are unchanged.',
+  },
+  {
     version: 'v4.1.0',
     released: '2026-12-23',
     summary:
