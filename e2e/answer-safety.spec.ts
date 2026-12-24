@@ -1,4 +1,5 @@
 import { expect, test } from 'playwright/test';
+import { APP_NAME } from '../lib/app-name';
 
 /**
  * An answer is text that an AI wrote or copied. Whatever stands in it, the page
@@ -38,7 +39,7 @@ test('an answer loads no picture, frame or script', async ({ page }) => {
     })
   );
   await page.goto('/');
-  const messageBox = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  const messageBox = page.getByRole('textbox', { name: `Message ${APP_NAME}` });
   await messageBox.fill('when is the library open');
   await messageBox.press('Enter');
 

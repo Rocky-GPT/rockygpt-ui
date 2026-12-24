@@ -21,6 +21,9 @@ The site has no campus data panels: the menu, shuttle, map, directory, events, c
 and majors panels read Brain routes that no longer exist and were removed on November 17, 2026.
 Campus questions go through the chat. Print Locations and Campus Safety are static and stay.
 
+The name of the app stands in `lib/app-name.ts`, and every page takes it from there. The name of
+the installed app is in `public/manifest.json`, and a unit test compares the two.
+
 ## Tests
 
     npm run test:unit

@@ -1,6 +1,8 @@
+import { APP_NAME } from './app-name.ts';
+
 /** Public operation labels, not model reasoning or an estimated timer sequence. */
 export const CHAT_PROGRESS_LABELS: Record<string, string> = {
-  connecting: 'Connecting to RockyGPT…',
+  connecting: `Connecting to ${APP_NAME}…`,
   understanding: 'Understanding your question…',
   retrieving: 'Fetching campus data…',
   calculating: 'Calculating…',
@@ -36,7 +38,7 @@ function displayDate(value: unknown): string {
 
 /** Render only known operation metadata, never server-supplied prose or draft text. */
 export function progressDetail(payload: Record<string, unknown>): string {
-  if (payload.stage === 'connecting') return 'Sending your question to RockyGPT.';
+  if (payload.stage === 'connecting') return `Sending your question to ${APP_NAME}.`;
   if (payload.stage === 'understanding') return 'Reading your question and the conversation so far.';
   if (payload.stage === 'calculating') {
     return typeof payload.operation === 'string' && Object.hasOwn(OPERATIONS, payload.operation)

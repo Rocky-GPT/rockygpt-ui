@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test';
+import { APP_NAME } from '../lib/app-name';
 
 /**
  * What a student hears with a screen reader, and where the keyboard focus goes.
@@ -62,7 +63,7 @@ async function mockChat(page: Page, ...answers: string[]) {
   );
 }
 
-const messageBox = (page: Page) => page.getByRole('textbox', { name: 'Message RockyGPT' });
+const messageBox = (page: Page) => page.getByRole('textbox', { name: `Message ${APP_NAME}` });
 
 async function ask(page: Page, question: string) {
   await messageBox(page).fill(question);
@@ -178,13 +179,13 @@ test('a chat that comes back with the page is not read out', async ({ page }) =>
 test('headings name the page and who wrote each message', async ({ page }) => {
   await mockChat(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('RockyGPT');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(APP_NAME);
   await ask(page, 'when does the library close');
   await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('RockyGPT');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(APP_NAME);
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
     'You said',
-    'RockyGPT said',
+    `${APP_NAME} said`,
   ]);
 });
 
