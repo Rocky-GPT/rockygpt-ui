@@ -68,6 +68,61 @@ export const viewport = {
 } satisfies Viewport;
 
 /**
+ * When a weak network loses one of the page's files, the program does not start, and the logo
+ * stayed on the screen without end (12-24). So the page asks for every lost file until it comes.
+ * A style sheet is put in then. A script needs the whole page again, but never when the chat has
+ * already started.
+ *
+ * It asks for a script before it loads the page again because Safari remembers that the first
+ * script failed, and hands the failure on to the next page.
+ *
+ * This program itself waits for the style sheet, so it can miss what gets lost before. That is why
+ * it looks once more when the page has loaded: which style sheet holds no rules (Firefox keeps an
+ * empty one), and after five seconds, if the logo is still there.
+ */
+const REPAIR = `{
+  const asked = new Set();
+  let missing = 0;
+  let needsPage = false;
+  const logo = () => document.getElementById('splash');
+  const last = () => Number(sessionStorage.getItem('rockygpt_loaded_again'));
+  const loadAgain = () => {
+    if (document.querySelector('form') && !logo()) return;
+    sessionStorage.setItem('rockygpt_loaded_again', Date.now());
+    location.reload();
+  };
+  const get = (file) => {
+    const address = file.src || file.href;
+    if (asked.has(address)) return;
+    asked.add(address);
+    missing += 1;
+    const ask = () => fetch(address, { cache: 'reload' }).then(({ ok }) => {
+      missing -= 1;
+      if (ok && file.rel && !address.endsWith('again')) file.href = address + (address.includes('?') ? '&again' : '?again');
+      else needsPage = true;
+      if (!missing && needsPage) setTimeout(loadAgain, Math.max(0, last() + 10000 - Date.now()));
+    }, () => setTimeout(ask, 1000));
+    ask();
+  };
+  addEventListener('error', ({ target }) => {
+    if (target.matches?.('link[rel="stylesheet"][href*="/_next/"]')) get(target);
+    if (target.matches?.('script[src*="/_next/"]') && (logo() || document.readyState !== 'complete')) get(target);
+  }, true);
+  addEventListener('load', () => {
+    for (const link of document.querySelectorAll('link[rel="stylesheet"][href*="/_next/"]')) {
+      try {
+        if (link.sheet.cssRules.length) continue;
+      } catch {}
+      get(link);
+    }
+    const look = setInterval(() => {
+      if (!logo()) clearInterval(look);
+      else if (Date.now() - last() > 30000) document.querySelectorAll('script[src*="/_next/"]').forEach(get);
+    }, 5000);
+  });
+}`;
+
+/**
  * Root document layout with app metadata, theme support, and global styles.
  */
 export default function RootLayout({
@@ -77,6 +132,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: REPAIR }} />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
