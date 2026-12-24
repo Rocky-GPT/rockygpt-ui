@@ -90,7 +90,7 @@ test('the page starts when its first script is lost', async ({ page }) => {
 });
 
 test('the page starts when a script is lost while the style sheet is still coming', async ({ page, request }) => {
-  // A plain script in the page waits for the style sheet. It would begin to watch too late.
+  // The program that watches for lost files waits for the style sheet, so it misses this one at first.
   const lost = (await (await request.get('/')).text()).match(/<script src="([^"]+)" async/)![1];
   await loseFiles(page, ({ name, askedBefore }) => name.endsWith(lost) && askedBefore === 0);
   await page.route(/\/_next\/.*\.css/, async (route) => {
