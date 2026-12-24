@@ -56,19 +56,8 @@ export default defineConfig({
   },
   webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : localWebServers,
   projects: [
-    {
-      name: 'desktop-chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-    {
-      name: 'mobile-chromium',
-      use: { ...devices['iPhone 13'], browserName: 'chromium' },
-    },
-    // Every browser on an iPhone is Safari inside, so this is the nearest thing
-    // to an iPhone that a test machine can run.
-    {
-      name: 'iphone-webkit',
-      use: { ...devices['iPhone 13'] },
-    },
+    { name: 'iphone-webkit', use: { ...devices['iPhone 13'] }, testMatch: /look/ },
+    { name: 'desktop-webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'desktop-firefox', use: { ...devices['Desktop Firefox'] } },
   ],
 });
