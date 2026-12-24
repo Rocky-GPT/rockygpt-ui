@@ -236,6 +236,12 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+// Ramapo's phone numbers in any form (201 684 7570), and every other US number that is written like
+// one, such as a help line (1-800-601-7200). On the college's pages it takes no other number (12-23).
+const PHONE = String.raw`\(?201\)?[-.\s]?684[-.\s]?\d{4}|(?:1[-.\s])?(?:\([2-9]\d{2}\)\s?|[2-9]\d{2}[-.])\d{3}[-.]\d{4}`;
+const ONLY_PHONE = new RegExp(`^(?:${PHONE})$`);
+const PHONES = new RegExp(String.raw`(?:^|[^\w\[])(${PHONE})(?=[^\w\]]|$)`, 'g');
+
 // Helper to auto-link phone numbers, emails and ramapo.edu addresses
 function linkSmartChips(text: string): string {
   if (!text) return '';
@@ -250,7 +256,7 @@ function linkSmartChips(text: string): string {
   // "[url](url)" markdown, so code spans and fences are set aside first.
   let protectedText = text.replace(/```[\s\S]*?```|`[^`\n]+`/g, (code) => protectLink(code));
   protectedText = protectedText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, label, href) => {
-    if (/^\(?201\)?[-.\s]?684[-.\s]?\d{4}$/.test(label.trim())) {
+    if (ONLY_PHONE.test(label.trim())) {
       const clean = label.replace(/[^\d]/g, '');
       href = 'tel:' + clean;
     }
@@ -277,15 +283,12 @@ function linkSmartChips(text: string): string {
     }
   );
 
-  // 2. Auto-link unlinked Ramapo phone numbers ((201) 684-XXXX, 201-684-XXXX, 201.684.XXXX)
-  protectedText = protectedText.replace(
-    /(?:^|[^\w\d\[])(\(?201\)?[-.\s]?684[-.\s]?\d{4})(?=[^\w\d\]]|$)/g,
-    (m, phone) => {
-      const clean = phone.replace(/[^\d]/g, '');
-      const prefix = m.startsWith(phone) ? '' : m[0];
-      return `${prefix}${protectLink(`[${phone}](tel:${clean})`)}`;
-    }
-  );
+  // 2. Auto-link phone numbers
+  protectedText = protectedText.replace(PHONES, (m, phone) => {
+    const clean = phone.replace(/[^\d]/g, '');
+    const prefix = m.startsWith(phone) ? '' : m[0];
+    return `${prefix}${protectLink(`[${phone}](tel:${clean})`)}`;
+  });
 
   // 6. Natural phrasing transformation for smart chips & links (replaces robotic colon notation)
   protectedText = protectedText.replace(
@@ -368,8 +371,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
             : Array.isArray(children)
               ? children.map((child) => (typeof child === 'string' ? child : '')).join('')
               : '';
-        const isPhone =
-          href?.startsWith('tel:') || /^\(?201\)?[-.\s]?684[-.\s]?\d{4}$/.test(textContent.trim());
+        const isPhone = href?.startsWith('tel:') || ONLY_PHONE.test(textContent.trim());
 
         if (isPhone) {
           const telHref = href?.startsWith('tel:')
@@ -378,7 +380,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
           return (
             <a
               href={telHref}
-              className="inline cursor-pointer font-medium text-rose-400 underline decoration-1 decoration-rose-500/40 underline-offset-4 transition-colors hover:text-rose-300 hover:decoration-rose-300 active:opacity-70"
+              className="cursor-pointer whitespace-nowrap font-medium text-rose-400 underline decoration-1 decoration-rose-500/40 underline-offset-4 transition-colors hover:text-rose-300 hover:decoration-rose-300 active:opacity-70"
               title={`Call ${textContent}`}
               {...domProps(props)}
             >
