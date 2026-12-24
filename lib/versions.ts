@@ -17,6 +17,24 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.12',
+    released: '2026-12-24',
+    summary:
+      'The privacy page says two more things now: if you type a Social Security number, a card number or your R number, the app takes it out before your question leaves your device, and what you type stays yours. And 330 old pictures that no page used are gone. Answers are unchanged.',
+  },
+  {
+    version: 'v4.1.11',
+    released: '2026-12-24',
+    summary:
+      'In a very long chat the app sends a shorter form of your earlier messages. When it cut one in the middle of an emoji, every later question of that chat failed. Now the chat goes on. Answers are unchanged.',
+  },
+  {
+    version: 'v4.1.10',
+    released: '2026-12-24',
+    summary:
+      'If you ask in another language, a screen reader now reads the answer with a voice of that language, and the words that come from a page of the college in English. Before, it read a Spanish answer as if it were English. Answers are unchanged.',
+  },
+  {
     version: 'v4.1.9',
     released: '2026-12-24',
     summary:

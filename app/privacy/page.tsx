@@ -50,7 +50,8 @@ export default function PrivacyPage() {
           <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
             RockyGPT answers general Ramapo College questions without student accounts. Do not enter
             passwords, student ID numbers, health details, financial information, or other personal
-            or sensitive information.
+            or sensitive information. If you type a Social Security number, a card number or your R
+            number anyway, the app takes it out before your question leaves your device.
           </p>
         </header>
 
@@ -63,7 +64,7 @@ export default function PrivacyPage() {
           </h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Questions and answers are used to answer you, then dropped. RockyGPT does not save
-            them anywhere.
+            them anywhere. What you type stays yours.
           </p>
         </section>
 
@@ -142,7 +143,7 @@ export default function PrivacyPage() {
         </section>
 
         <p className="mt-10 text-xs leading-5 text-muted-foreground">
-          Last updated December 22, 2026.
+          Last updated December 24, 2026.
         </p>
       </div>
     </main>
