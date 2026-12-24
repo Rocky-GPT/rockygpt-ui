@@ -127,6 +127,24 @@ test('an old page loads again when the server no longer has its files', async ({
   expect(pages).toBe(2);
 });
 
+test('a page that can never start is loaded again three times, not without end', async ({ page }) => {
+  // A very old phone gets every file and still can't start the program.
+  let pages = 0;
+  await page.clock.install();
+  await page.route('/', (route) => {
+    pages += 1;
+    return route.continue();
+  });
+  await page.route(/\/_next\/.*\.js/, (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: '' }));
+  await page.goto('/');
+  for (let step = 0; step < 20; step += 1) {
+    await page.clock.runFor(10_000);
+    await page.waitForTimeout(100);
+  }
+  expect(pages).toBe(4);
+});
+
 test('a lost file never takes away what somebody is typing', async ({ page }) => {
   await page.goto('/');
   await expectStarted(page);

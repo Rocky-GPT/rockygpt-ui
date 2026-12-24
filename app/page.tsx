@@ -24,6 +24,8 @@ import { useViewportBand } from '@/lib/visual-viewport';
 import { MAX_MESSAGE_LENGTH } from '@/lib/brain-api';
 import { useAccessibleDialog } from '@/components/useAccessibleDialog';
 import { buildChatRequest } from '@/lib/chat-conversation';
+import { answerText } from '@/lib/answer-text';
+import { textDirection } from '@/lib/text-direction';
 
 interface ChatMessage {
   id: string;
@@ -364,12 +366,12 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
         <h4 className="mb-2 mt-4 text-sm font-semibold leading-snug text-foreground first:mt-0" {...domProps(props)} />
       ),
       ul: ({ ...props }) => (
-        <ul className="mb-3 list-disc space-y-1 pl-6 marker:text-muted-foreground" {...domProps(props)} />
+        <ul className="mb-3 list-disc space-y-1 ps-6 marker:text-muted-foreground" {...domProps(props)} />
       ),
       ol: ({ ...props }) => (
-        <ol className="mb-3 list-decimal space-y-1 pl-6 marker:text-muted-foreground" {...domProps(props)} />
+        <ol className="mb-3 list-decimal space-y-1 ps-6 marker:text-muted-foreground" {...domProps(props)} />
       ),
-      li: ({ ...props }) => <li className="pl-1 leading-7" {...domProps(props)} />,
+      li: ({ ...props }) => <li className="ps-1 leading-7" {...domProps(props)} />,
       // An answer never loads a picture, because its address can come from anywhere. Its words stay.
       img: ({ alt }) => <>{alt}</>,
       a: ({ href, children, ...props }) => {
@@ -388,6 +390,8 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
           return (
             <a
               href={telHref}
+              // In an Arabic sentence "(201) 684-7570" turned into "7570-684 (201)" (12-24).
+              dir="ltr"
               className="cursor-pointer whitespace-nowrap font-medium text-rose-400 underline decoration-1 decoration-rose-500/40 underline-offset-4 transition-colors hover:text-rose-300 hover:decoration-rose-300 active:opacity-70"
               title={`Call ${textContent}`}
               {...domProps(props)}
@@ -444,7 +448,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
       ),
       blockquote: ({ ...props }) => (
         <blockquote
-          className="my-4 border-l-2 border-rose-400/50 pl-4 text-muted-foreground"
+          className="my-4 border-s-2 border-rose-400/50 ps-4 text-muted-foreground"
           {...domProps(props)}
         />
       ),
@@ -457,7 +461,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
       thead: ({ ...props }) => <thead className="bg-muted/50" {...domProps(props)} />,
       th: ({ ...props }) => (
         <th
-          className="border border-border/50 px-2.5 py-2 text-left font-bold [overflow-wrap:normal] sm:px-4"
+          className="border border-border/50 px-2.5 py-2 text-start font-bold [overflow-wrap:normal] sm:px-4"
           {...domProps(props)}
         />
       ),
@@ -1282,9 +1286,9 @@ export default function Home() {
     void sendMessage(failedMessage.retryContent, retryHistory);
   };
 
-  const handleCopyContent = async (content: string) => {
+  const handleCopyAnswer = async (id: string) => {
     try {
-      await navigator.clipboard.writeText(content);
+      await navigator.clipboard.writeText(answerText(document.getElementById(`answer-${id}`)!));
       triggerHaptic('success');
     } catch (error) {
       console.error('Clipboard error:', error);
@@ -1376,7 +1380,7 @@ export default function Home() {
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip font-sans">
-      <header ref={headerRef} className={`sticky top-0 z-50 bg-background ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
+      <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
         <div className="container flex h-14 max-w-2xl mx-auto items-center justify-between px-4">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-white">
@@ -1512,7 +1516,10 @@ export default function Home() {
                 {m.role === 'user' ? (
                   <div className="max-w-[80%]">
                     <h2 className="sr-only">You said</h2>
-                    <div className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[15px] whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <div
+                      dir={textDirection(m.content)}
+                      className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[15px] whitespace-pre-wrap [overflow-wrap:anywhere]"
+                    >
                       {m.content}
                     </div>
                   </div>
@@ -1590,9 +1597,11 @@ export default function Home() {
                         */}
                         <div
                           key={m.isTyping ? 'growing' : 'whole'}
+                          id={`answer-${m.id}`}
                           translate={m.isTyping ? 'no' : undefined}
                           ref={index === messages.length - 1 ? newestAnswerRef : undefined}
                           aria-busy={m.isTyping || undefined}
+                          dir={textDirection(m.content)}
                           className={`text-[15px] leading-7 text-foreground prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere] ${
                             m.isTyping ? 'rocky-answer-typing' : ''
                           }`}
@@ -1611,7 +1620,7 @@ export default function Home() {
                               type="button"
                               aria-label="Copy answer"
                               data-no-haptic="true"
-                              onClick={() => handleCopyContent(m.content)}
+                              onClick={() => handleCopyAnswer(m.id)}
                               className="inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/5 hover:text-foreground"
                             >
                               <Copy className="h-4 w-4" />
@@ -1640,7 +1649,8 @@ export default function Home() {
                                   key={question}
                                   type="button"
                                   onClick={() => handleSuggestionClick(question)}
-                                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-border/70 bg-background px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:border-[#f4a8b5]/60 hover:bg-muted hover:text-foreground"
+                                  dir={textDirection(question)}
+                                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-border/70 bg-background px-3 py-2 text-start text-sm text-muted-foreground transition-colors hover:border-[#f4a8b5]/60 hover:bg-muted hover:text-foreground"
                                 >
                                   <Sparkles aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                                   <span className="min-w-0">{question}</span>
@@ -1673,6 +1683,7 @@ export default function Home() {
                   >
                     <div
                       ref={safetyNoticeRef}
+                      dir={textDirection(safetyNotice.answer)}
                       className="prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere]"
                     >
                       <AnswerMarkdown content={safetyNotice.answer} />
@@ -1698,7 +1709,10 @@ export default function Home() {
                     {draftPreview && (
                       <div className="mt-3 text-zinc-500 dark:text-zinc-400">
                         <div className="mb-1 text-xs font-medium">Draft · not verified</div>
-                        <div className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
+                        <div
+                          dir={textDirection(draftPreview)}
+                          className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]"
+                        >
                           {draftPreview}
                         </div>
                       </div>
@@ -1839,7 +1853,7 @@ export default function Home() {
       {/* Input Area */}
       <section
         aria-label="Ask a question"
-        className={`fixed inset-x-0 bottom-0 z-[70] bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
+        className={`fixed inset-x-0 bottom-0 z-[70] print:hidden bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
       >
         <div className="mx-auto flex max-w-2xl min-w-0 items-center gap-2 sm:gap-3">
           <button
@@ -1869,6 +1883,7 @@ export default function Home() {
                 // Chrome kept every question and offered it to the next person at the same
                 // computer, although the privacy page says that a chat ends with its tab (12-24).
                 autoComplete="off"
+                dir="auto"
                 className="min-w-0 flex-1 bg-transparent px-3 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground sm:px-5"
                 placeholder="Ask RockyGPT"
                 value={input}
