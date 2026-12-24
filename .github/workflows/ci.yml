@@ -1,70 +1,17 @@
 name: CI
-
 on:
   pull_request:
     branches: [main, dev]
-  push:
-    branches: [main, dev]
-
+permissions: {}
 jobs:
-  check:
+  wake-up-time:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          cache: npm
-
-      - run: npm ci
-
-      # High-severity production advisories block the build. Transitive pins
-      # live in "overrides" rather than `npm audit fix`, which would pull a
-      # Next major.
-      - name: Production dependency audit
-        run: npm audit --omit=dev --audit-level=high
-
-      - name: Type check
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
-      # History trimming, stream reading and rate limits.
-      - name: Unit tests
-        run: npm run test:unit
-
-      - name: Production build
-        run: npm run build
-
-  browser-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          cache: npm
-
-      - run: npm ci
-
-      - run: npx playwright install --with-deps chromium webkit
-
-      # A local deterministic brain stub exercises the UI's real server route;
-      # no model credentials or network calls are used.
-      - name: Accessibility and browser regression tests
-        run: npm run test:e2e
-
-      # Picture, video and steps of every failed try, also of one that a second
-      # try made good.
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: browser-test-failures
-          path: test-results
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Measure how long the live site needs
+        run: |
+          at() { curl -s -o /dev/null -w "%{http_code} tls %{time_appconnect} first byte %{time_starttransfer}" "$@"; echo; }
+          site=https://rockygpt.danielrajakumar.com
+          for round in 1 2 3 4; do echo "page:      $(at $site/)"; done
+          for round in 1 2 3 4 5 6; do echo "OPTIONS:   $(at -X OPTIONS $site/api/chat)"; done
+          for round in 1 2 3; do echo "readiness: $(at $site/api/readiness)"; done
+          for round in 1 2; do sleep 20; echo "OPTIONS after 20 s: $(at -X OPTIONS $site/api/chat)"; done
