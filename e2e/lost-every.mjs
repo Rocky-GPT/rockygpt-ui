@@ -19,6 +19,7 @@ async function visit(name, answer, { path = "/", wait = 9000, real = false } = {
     if (req.headers['sec-fetch-dest'] === 'document' || req.headers.accept?.includes('text/html')) { pages += 1; note(`page asked ${req.url}`); }
     if (/\/_next\/.*\.(js|css)/.test(req.url)) {
       const file = decodeURIComponent(req.url.split('/_next/')[1]); const again = asked.filter((f) => f === file).length; asked.push(file);
+      if (process.env.DPL && new URL(req.url, 'http://x').searchParams.get('dpl') !== process.env.DPL) { note(`wrong name ${req.url.slice(-40)}`); res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('gone'); return; }
       const what = answer({ file, again, pages, ms: Date.now() - began });
       if (what === 'lost') { lost += 1; note(`lost ${file.split('/').pop().slice(0, 34)}`); req.socket.destroy(); return; }
       if (typeof what === 'number') { setTimeout(() => pass(req, res), what); return; }

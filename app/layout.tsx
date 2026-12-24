@@ -98,7 +98,7 @@ const REPAIR = `{
     missing += 1;
     const ask = () => fetch(address, { cache: 'reload' }).then(({ ok }) => {
       missing -= 1;
-      if (ok && file.rel && !address.endsWith('?again')) file.href = address + '?again';
+      if (ok && file.rel && !address.endsWith('again')) file.href = address + (address.includes('?') ? '&again' : '?again');
       else needsPage = true;
       if (!missing && needsPage) setTimeout(loadAgain, Math.max(0, last() + 10000 - Date.now()));
     }, () => setTimeout(ask, 1000));

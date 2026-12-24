@@ -11,6 +11,8 @@ jobs:
       contents: read
     env:
       NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_DEPLOYMENT_ID: dpl_test
+      DPL: dpl_test
       BRAIN_URL: http://127.0.0.1:4000
       MOCK_BRAIN_PORT: '4000'
       ABUSE_HASH_KEY: playwright-only-abuse-hash-key-00000001
@@ -32,4 +34,5 @@ jobs:
           FROM=$PWD/package.json node e2e/lost-every.mjs webkit 3000 built > wk.log 2>&1 || true
           cat ff.log wk.log
           curl -s https://rockygpt.danielrajakumar.com/ > live.html || true
-          grep -o -E '<(link rel="(stylesheet|preload)"|script src)[^>]*>' live.html | sed 's/^/LIVE /' | head -20 || true
+          CSS=$(grep -o -E '/_next/static/css/[^"]*' live.html | head -1)
+          for more in '' '&again' '?again'; do curl -s -o /dev/null -w "LIVE style sheet with '$more' at the end: %{http_code} %{size_download} bytes\n" "https://rockygpt.danielrajakumar.com$CSS$more" || true; done
