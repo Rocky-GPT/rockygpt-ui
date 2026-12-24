@@ -1,4 +1,5 @@
 import { expect, test } from 'playwright/test';
+import { ask } from './support/ask';
 
 test.skip(
   Boolean(process.env.PLAYWRIGHT_BASE_URL),
@@ -14,8 +15,7 @@ test.beforeEach(async ({ page }) => {
 test('safety guidance shows while the answer is pending, and only once after it', async ({ page }) => {
   // 09-29: the call-911 block waited for retrieval, drafting and review (29 s on Q30).
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_safety_stream__');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, '__mock_safety_stream__');
 
   const notice = page.getByRole('region', { name: 'Emergency steps' });
   await expect(notice).toBeVisible();
@@ -38,8 +38,7 @@ test('the steps of v4 show at once and stay when the answer comes', async ({ pag
   // 12-23: v4 sends them as its first text, and the page threw that away. "where is the narcan"
   // showed "Fetching campus data…" until the whole answer was there.
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_v4_safety_stream__');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, '__mock_v4_safety_stream__');
   await expect(
     page.getByRole('region', { name: 'Emergency steps' }).getByText('call 911.', { exact: false })
   ).toBeVisible({ timeout: 1_500 });
@@ -62,8 +61,7 @@ test('the steps of v4 show at once and stay when the answer comes', async ({ pag
 
 test('a broken connection keeps the emergency steps', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_v4_safety_broken__');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, '__mock_v4_safety_broken__');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   const failure = page.getByRole('alert').filter({ hasText: 'The connection ended' });
   await expect(failure).toContainText('Ramapo Public Safety (24/7 Emergency): 201-684-6666');
@@ -86,8 +84,7 @@ test('the emergency steps stay on the screen when a long answer comes below them
     })
   );
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('my friend took pills, wheres narcan');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, 'my friend took pills, wheres narcan');
   await expect(page.getByRole('button', { name: 'Copy answer' })).toHaveCount(1);
   await expect(page.getByRole('main').getByText('Call 911 right now')).toBeInViewport({ ratio: 1 });
 });
@@ -118,8 +115,7 @@ test('stopping the reveal keeps the whole checked answer and its sources', async
   });
 
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('When is the next shuttle?');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, 'When is the next shuttle?');
   await expect(page.getByRole('main').getByText('The next shuttle leaves at 7:00 AM.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Stop response' }).click();
 
@@ -128,8 +124,7 @@ test('stopping the reveal keeps the whole checked answer and its sources', async
   await expect(page.getByTestId('answer-sources').getByRole('link')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
 
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('And tomorrow?');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, 'And tomorrow?');
   await expect(page.getByRole('main').getByText('Second answer.')).toBeVisible();
   expect(bodies[1]).toEqual({
     messages: [
@@ -143,8 +138,7 @@ test('stopping the reveal keeps the whole checked answer and its sources', async
 test('stopping before the answer keeps the safety guidance already shown', async ({ page }) => {
   // 09-29: Stop removed the empty reply and the call-911 block with it.
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_safety_stream__');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, '__mock_safety_stream__');
   await expect(page.getByRole('region', { name: 'Emergency steps' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop response' }).click();
 
@@ -173,13 +167,11 @@ test('after Stop the chat goes on, and no two questions follow each other', asyn
   });
 
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('When is the next shuttle?');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, 'When is the next shuttle?');
   await expect.poll(() => bodies.length).toBe(1);
   await page.getByRole('button', { name: 'Stop response' }).click();
 
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('And tomorrow?');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, 'And tomorrow?');
   await expect(page.getByRole('main').getByText('Second answer.')).toBeVisible();
   expect(bodies[1].messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user']);
 });

@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 14
     permissions:
@@ -22,7 +22,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps webkit
       - run: |
-          npx playwright test --project=iphone-webkit e2e/chat-failure.spec.ts -g "after a moment without network" --repeat-each=70 --workers=3 --retries=0 --trace off --reporter=line > run.log 2>&1 || true
+          npx playwright test --project=iphone-webkit e2e/chat-failure.spec.ts -g "after a moment without network" --repeat-each=110 --workers=3 --retries=0 --trace off --reporter=line > run.log 2>&1 || true
           grep -E " (passed|failed|flaky)" run.log | sed 's/^/LOOK /'
           for f in $(ls -d test-results/*/ | head -4); do echo "LOOK $f"; sed 's/^/LOOK /' "$f/error-context.md" | head -120; done
           grep -n -i "chat error\|warn\|⨯" run.log | sort | uniq -c | sort -rn | head -20 | sed 's/^/LOOK /'
