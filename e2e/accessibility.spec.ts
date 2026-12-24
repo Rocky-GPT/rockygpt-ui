@@ -272,6 +272,36 @@ test('a wide table keeps its words whole', async ({ page }) => {
   expect(pageWidth).toBeLessThanOrEqual(viewportWidth + 1);
 });
 
+test('a phone number is never cut in two', async ({ page }) => {
+  // On a phone the emergency number stood in two lines: "201-" and "684-6666" (12-23).
+  const numbers = ['201-684-6666', '(201) 684-7570', '1-800-601-7200'];
+  await page.unroute('**/api/chat');
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'phone-number-test',
+        // Some of the lines end in the middle of the number, however wide the screen is.
+        answer: Array.from(
+          { length: 24 },
+          (_, length) => `${'word '.repeat(length)}${numbers[length % 3]}`
+        ).join('\n\n'),
+        citations: [],
+        uiActions: [],
+        suggestedQuestions: [],
+      }),
+    })
+  );
+  await submitChatQuestion(page);
+  await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
+
+  const lines = await page
+    .getByRole('link', { name: /^\S* ?\d{3}-\d{4}$/ })
+    .evaluateAll((links) => links.map((link) => link.firstElementChild!.getClientRects().length));
+  expect(lines).toEqual(Array(24).fill(1));
+});
+
 test('a long answer is shown from its start', async ({ page }) => {
   // 12-23: the chat followed an answer to its end. On a phone the first sentence, which is
   // the answer itself, was off the screen whenever the page's own words came below it.

@@ -8,7 +8,7 @@
 
 'use client';
 
-import { readChatStream, ChatStreamError, type ChatSafety } from '@/lib/chat-stream';
+import { readChatStream, within, ChatStreamError, type ChatSafety } from '@/lib/chat-stream';
 import { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bot, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
@@ -137,6 +137,11 @@ const ANSWER_REVEAL_MIN_CHARS = 3;
 const ANSWER_REVEAL_MAX_STEPS = 120;
 // How long the copy of an answer for screen readers stays on the page.
 const READ_OUT_MS = 10_000;
+// The server answers at once, though the answer itself takes longer. Without any sign for this
+// long, the network is gone, or Vercel's robot check hangs, which runs before a question leaves.
+const FIRST_SIGN_SECONDS = 30;
+// The server gives up after 60 seconds. A connection that is still open then is dead.
+const ANSWER_SECONDS = 65;
 let localMessageSequence = 0;
 
 /**
@@ -236,6 +241,12 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+// Ramapo's phone numbers in any form (201 684 7570), and every other US number that is written like
+// one, such as a help line (1-800-601-7200). On the college's pages it takes no other number (12-23).
+const PHONE = String.raw`\(?201\)?[-.\s]?684[-.\s]?\d{4}|(?:1[-.\s])?(?:\([2-9]\d{2}\)\s?|[2-9]\d{2}[-.])\d{3}[-.]\d{4}`;
+const ONLY_PHONE = new RegExp(`^(?:${PHONE})$`);
+const PHONES = new RegExp(String.raw`(?:^|[^\w\[])(${PHONE})(?=[^\w\]]|$)`, 'g');
+
 // Helper to auto-link phone numbers, emails and ramapo.edu addresses
 function linkSmartChips(text: string): string {
   if (!text) return '';
@@ -250,7 +261,7 @@ function linkSmartChips(text: string): string {
   // "[url](url)" markdown, so code spans and fences are set aside first.
   let protectedText = text.replace(/```[\s\S]*?```|`[^`\n]+`/g, (code) => protectLink(code));
   protectedText = protectedText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, label, href) => {
-    if (/^\(?201\)?[-.\s]?684[-.\s]?\d{4}$/.test(label.trim())) {
+    if (ONLY_PHONE.test(label.trim())) {
       const clean = label.replace(/[^\d]/g, '');
       href = 'tel:' + clean;
     }
@@ -277,15 +288,12 @@ function linkSmartChips(text: string): string {
     }
   );
 
-  // 2. Auto-link unlinked Ramapo phone numbers ((201) 684-XXXX, 201-684-XXXX, 201.684.XXXX)
-  protectedText = protectedText.replace(
-    /(?:^|[^\w\d\[])(\(?201\)?[-.\s]?684[-.\s]?\d{4})(?=[^\w\d\]]|$)/g,
-    (m, phone) => {
-      const clean = phone.replace(/[^\d]/g, '');
-      const prefix = m.startsWith(phone) ? '' : m[0];
-      return `${prefix}${protectLink(`[${phone}](tel:${clean})`)}`;
-    }
-  );
+  // 2. Auto-link phone numbers
+  protectedText = protectedText.replace(PHONES, (m, phone) => {
+    const clean = phone.replace(/[^\d]/g, '');
+    const prefix = m.startsWith(phone) ? '' : m[0];
+    return `${prefix}${protectLink(`[${phone}](tel:${clean})`)}`;
+  });
 
   // 6. Natural phrasing transformation for smart chips & links (replaces robotic colon notation)
   protectedText = protectedText.replace(
@@ -368,8 +376,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
             : Array.isArray(children)
               ? children.map((child) => (typeof child === 'string' ? child : '')).join('')
               : '';
-        const isPhone =
-          href?.startsWith('tel:') || /^\(?201\)?[-.\s]?684[-.\s]?\d{4}$/.test(textContent.trim());
+        const isPhone = href?.startsWith('tel:') || ONLY_PHONE.test(textContent.trim());
 
         if (isPhone) {
           const telHref = href?.startsWith('tel:')
@@ -378,7 +385,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
           return (
             <a
               href={telHref}
-              className="inline cursor-pointer font-medium text-rose-400 underline decoration-1 decoration-rose-500/40 underline-offset-4 transition-colors hover:text-rose-300 hover:decoration-rose-300 active:opacity-70"
+              className="cursor-pointer whitespace-nowrap font-medium text-rose-400 underline decoration-1 decoration-rose-500/40 underline-offset-4 transition-colors hover:text-rose-300 hover:decoration-rose-300 active:opacity-70"
               title={`Call ${textContent}`}
               {...domProps(props)}
             >
@@ -1073,10 +1080,11 @@ export default function Home() {
     const isCurrent = () =>
       !controller.signal.aborted && activeRequestRef.current?.controller === controller;
     const early: { safety?: ChatSafety } = {};
+    let hasReply = false;
 
     try {
       const chatRequest = buildChatRequest(historyMessages, userMessage);
-      const upstreamResponse = await fetch('/api/chat', {
+      const question = fetch('/api/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1086,8 +1094,10 @@ export default function Home() {
         body: JSON.stringify(chatRequest),
         signal: controller.signal,
       });
+      const upstreamResponse = await within(FIRST_SIGN_SECONDS, question, controller.signal);
+      hasReply = true;
 
-      const response = await readChatStream(
+      const answer = readChatStream(
         upstreamResponse,
         (label, detail, draft) => {
           if (isCurrent()) {
@@ -1103,6 +1113,7 @@ export default function Home() {
           },
         }
       );
+      const response = await within(ANSWER_SECONDS, answer, controller.signal);
       if (!response.ok) {
         throw await chatFailureFromResponse(response);
       }
@@ -1173,6 +1184,11 @@ export default function Home() {
         requestAnimationFrame(() => triggerHaptic('nudge', 1));
       }
     } catch (error: unknown) {
+      if (!hasReply) {
+        // Vercel's robot check loads its script only once. When that failed, every later question
+        // waited for it without end (12-23). This event makes it start again.
+        window.dispatchEvent(new Event('online'));
+      }
       if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
         setMessages((prev) =>
           prev.flatMap((msg) => {
@@ -1183,14 +1199,16 @@ export default function Home() {
       } else {
         console.error('Chat error:', error);
         triggerHaptic('error');
+        // A question that was given up must not leave after all.
+        controller.abort();
         const requestFailure =
           error instanceof ChatRequestFailure
             ? error
             : new ChatRequestFailure(
-                error instanceof ChatStreamError
-                  ? error.message
-                  : error instanceof TypeError
+                !hasReply || error instanceof TypeError
                   ? 'We couldn’t reach RockyGPT. Check your connection and try again.'
+                  : error instanceof ChatStreamError
+                  ? error.message
                   : 'Something went wrong while getting an answer. Please try again.'
               );
         const errorIdentity = createLocalMessageIdentity();

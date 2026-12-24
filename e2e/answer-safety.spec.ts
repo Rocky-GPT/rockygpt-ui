@@ -15,6 +15,7 @@ const CODES = [
   '[click me](javascript:window.tricked=true)',
   '[Library hours](https://www.ramapo.edu/library/library-hours/)',
   'Public Safety: 201-684-6666, public.safety@ramapo.edu',
+  'Help lines: 1-800-601-7200 and (201) 487-2227. Your ID 2012345678 is no phone number.',
 ].join('\n\n');
 
 test('an answer loads no picture, frame or script', async ({ page }) => {
@@ -51,6 +52,15 @@ test('an answer loads no picture, frame or script', async ({ page }) => {
     'href',
     'tel:2016846666'
   );
+  await expect(chat.getByRole('link', { name: '1-800-601-7200' })).toHaveAttribute(
+    'href',
+    'tel:18006017200'
+  );
+  await expect(chat.getByRole('link', { name: '(201) 487-2227' })).toHaveAttribute(
+    'href',
+    'tel:2014872227'
+  );
+  await expect(chat.getByRole('link', { name: '2012345678' })).toHaveCount(0);
   await expect(chat.getByRole('link', { name: 'public.safety@ramapo.edu' })).toHaveAttribute(
     'href',
     'mailto:public.safety@ramapo.edu'
