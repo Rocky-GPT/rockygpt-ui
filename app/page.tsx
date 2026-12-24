@@ -837,6 +837,11 @@ export default function Home() {
   const lastQuestionRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState('');
+  // What a student types before the program has loaded stands only in the box.
+  // The next change on the page emptied it, and Send stayed off (12-23).
+  useEffect(() => {
+    setInput(chatInputRef.current?.value ?? '');
+  }, []);
   const activeRequestRef = useRef<ActiveChatRequest | null>(null);
   // The checked answer and its metadata, held while its text reveals, so Stop
   // can settle it whole instead of keeping a bare fragment (09-29).
