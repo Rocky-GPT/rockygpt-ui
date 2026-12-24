@@ -61,7 +61,7 @@ jobs:
 
       # Picture, video and steps of every failed try, also of one that a second
       # try made good.
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: browser-test-failures
