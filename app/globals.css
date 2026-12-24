@@ -8,8 +8,8 @@
 /* An iPhone with Safari's page zoom at 150% or more, or very big letters in a narrow window. The
    emergency number was cut off there (12-24). */
 @custom-variant tiny (@media (width < 17.5rem));
-/* A phone turned sideways, or a laptop at 400%. The top bar scrolls away there, so more of the answer
-   is on the screen. */
+/* A phone turned sideways, or a laptop at 400%. The two bars are lower there, so more of the answer is
+   on the screen. The top bar stays, because it holds the Safety button. */
 @custom-variant short (@media (height < 30rem));
 
 @theme {

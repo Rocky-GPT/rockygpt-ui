@@ -1331,8 +1331,7 @@ export default function Home() {
   const showLatest = (behavior: ScrollBehavior) => {
     const end = document.documentElement.scrollHeight - window.innerHeight;
     const question = lastQuestionRef.current?.getBoundingClientRect().top;
-    const bar = headerRef.current;
-    const header = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0;
+    const header = headerRef.current?.offsetHeight ?? 0;
     const start = question === undefined ? end : window.scrollY + question - header - 16;
     const target = Math.min(start, end);
     // Never back up: a student may be reading on while the answer still types.
@@ -1409,8 +1408,8 @@ export default function Home() {
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip font-sans">
-      <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static short:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
-        <div className="container flex h-14 max-w-2xl mx-auto items-center justify-between px-4">
+      <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
+        <div className="container flex h-14 short:h-11 max-w-2xl mx-auto items-center justify-between px-4">
           {/* With big letters set in the browser, the name gets shorter, not the row of buttons:
               Safety was pushed off the screen (12-24). */}
           <div className="flex min-w-0 items-center gap-2">
@@ -1876,7 +1875,7 @@ export default function Home() {
       {/* Input Area */}
       <section
         aria-label="Ask a question"
-        className={`fixed inset-x-0 bottom-0 z-[70] print:hidden bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
+        className={`fixed inset-x-0 bottom-0 z-[70] print:hidden bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 short:pt-2 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
       >
         <div className="mx-auto flex max-w-2xl min-w-0 items-center gap-2 sm:gap-3">
           <button
