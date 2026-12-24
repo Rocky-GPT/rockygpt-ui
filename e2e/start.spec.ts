@@ -89,6 +89,18 @@ test('the page starts when its first script is lost', async ({ page }) => {
   await expectStarted(page);
 });
 
+test('the page starts when a script is lost while the style sheet is still coming', async ({ page, request }) => {
+  // The program that watches for lost files waits for the style sheet, so it misses this one at first.
+  const lost = (await (await request.get('/')).text()).match(/<script src="([^"]+)" async/)![1];
+  await loseFiles(page, ({ name, askedBefore }) => name.endsWith(lost) && askedBefore === 0);
+  await page.route(/\/_next\/.*\.css/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expectStarted(page);
+});
+
 test('the page starts when every file is lost once', async ({ page }) => {
   await loseFiles(page, ({ askedBefore }) => askedBefore === 0);
   await page.goto('/', { waitUntil: 'commit' });
@@ -122,10 +134,18 @@ test('a lost file never takes away what somebody is typing', async ({ page }) =>
   page.on('framenavigated', () => {
     hasLoadedAgain = true;
   });
-  await page.evaluate(() => document.querySelector('script[src*="/_next/"]')!.dispatchEvent(new Event('error')));
+  await page.evaluate(() => {
+    for (const file of ['script[src*="/_next/"]', 'link[rel="stylesheet"]']) {
+      document.querySelector(file)!.dispatchEvent(new Event('error'));
+    }
+  });
+  // In Firefox a style sheet can fail after the chat has started. It is put in without a new page,
+  // under a name that still tells Vercel which version of the site it belongs to.
+  await expect(page.locator('link[rel="stylesheet"][href$="?dpl=dpl_test&again"]')).toHaveCount(1);
   await page.waitForTimeout(1_000);
   expect(hasLoadedAgain).toBe(false);
   await expect(page.getByRole('textbox', { name: 'Message RockyGPT' })).toHaveValue('when is the gym open');
+  await expect(page.locator('body')).toHaveCSS('margin', '0px');
 });
 
 test('the browser does not remember questions for the next person', async ({ page }) => {
