@@ -51,6 +51,8 @@ console.log(`LOOK ${label} ${plain.files.length} files`);
 if (!only || only === 'each') for (const file of plain.files) { const r = await visit(file.split('/').pop().slice(0, 40), (q) => (q.file === file && q.again === 0 ? 'lost' : '')); show(r, r.works); }
 if (!only || only === 'more') {
   let r = await visit('all lost for 3 seconds', (q) => (q.ms < 3000 ? 'lost' : ''), { wait: 9000 }); show(r, r.works);
+  r = await visit('scripts back after 1 second, style sheet after 3', (q) => (q.ms < (/\.css/.test(q.file) ? 3000 : 1000) ? 'lost' : ''), { wait: 9000 }); show(r, r.works);
+  r = await visit('style sheet back after 1 second, scripts after 3', (q) => (q.ms < (/\.css/.test(q.file) ? 1000 : 3000) ? 'lost' : ''), { wait: 9000 }); show(r, r.works);
   const main = plain.files.find((f) => /page-|app_page|_app_|page_tsx/.test(f)) ?? plain.files.at(-1);
   r = await visit(`old page, its file is gone (${main.split('/').pop().slice(0, 24)})`, (q) => (q.file === main && q.pages < 2 ? 'gone' : '')); show(r, r.works);
   r = await visit('a file that never comes back', (q) => (q.file === main ? 'gone' : ''), { wait: 8000 }); show(r, !r.works && r.pages <= 3);
