@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.8',
+    released: '2026-12-23',
+    summary:
+      'If your browser translates this site, you now get the whole answer in your language, all at once. Before, sentences were cut in the middle. For everybody else nothing looks different, and answers are unchanged.',
+  },
+  {
     version: 'v4.1.7',
     released: '2026-12-23',
     summary:
