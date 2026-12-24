@@ -285,6 +285,20 @@ body {
   will-change: transform, opacity;
 }
 
+/* The bar under the logo on a first visit */
+@keyframes splashBar {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.animate-splash-bar {
+  animation: splashBar linear both;
+}
+
 /* Home Page Staggered Magical Entrance */
 @keyframes heroHeaderReveal {
   0% {
