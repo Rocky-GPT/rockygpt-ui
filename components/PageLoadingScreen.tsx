@@ -102,7 +102,7 @@ export function PageLoadingScreen({ onFadeStart }: PageLoadingScreenProps) {
         </div>
 
         {/* Campus Subtext */}
-        <p className="text-[11px] sm:text-xs font-semibold tracking-widest text-neutral-400 uppercase">
+        <p className="text-[0.6875rem] sm:text-xs font-semibold tracking-widest text-neutral-400 uppercase">
           Your AI Guide to Ramapo College
         </p>
 

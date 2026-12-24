@@ -5,6 +5,9 @@
    light-mode shade on this dark UI (the emergency number dropped to about
    3.4:1). Key the variant to the class the root layout always sets. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* An iPhone with Safari's page zoom at 150% or more, or very big letters in a narrow window. The
+   emergency number was cut off there (12-24). */
+@custom-variant tiny (@media (width < 17.5rem));
 
 @theme {
   /* Tailwind v4 ships no `xs`. 360px is the narrowest width where the header
