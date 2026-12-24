@@ -122,10 +122,17 @@ test('a lost file never takes away what somebody is typing', async ({ page }) =>
   page.on('framenavigated', () => {
     hasLoadedAgain = true;
   });
-  await page.evaluate(() => document.querySelector('script[src*="/_next/"]')!.dispatchEvent(new Event('error')));
+  await page.evaluate(() => {
+    for (const file of ['script[src*="/_next/"]', 'link[rel="stylesheet"]']) {
+      document.querySelector(file)!.dispatchEvent(new Event('error'));
+    }
+  });
+  // In Firefox a style sheet can fail after the chat has started. It is put in without a new page.
+  await expect(page.locator('link[rel="stylesheet"][href$="?again"]')).toHaveCount(1);
   await page.waitForTimeout(1_000);
   expect(hasLoadedAgain).toBe(false);
   await expect(page.getByRole('textbox', { name: 'Message RockyGPT' })).toHaveValue('when is the gym open');
+  await expect(page.locator('body')).toHaveCSS('margin', '0px');
 });
 
 test('the browser does not remember questions for the next person', async ({ page }) => {
