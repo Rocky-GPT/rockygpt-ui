@@ -77,8 +77,8 @@ export const viewport = {
  * script failed, and hands the failure on to the next page.
  *
  * This program itself waits for the style sheet, so it can miss what gets lost before. That is why
- * it looks once more when the page has loaded: which style sheet is not there, and after five
- * seconds, if the logo still is.
+ * it looks once more when the page has loaded: which style sheet holds no rules (Firefox keeps an
+ * empty one), and after five seconds, if the logo is still there.
  */
 const REPAIR = `{
   const asked = new Set();
@@ -105,11 +105,16 @@ const REPAIR = `{
     ask();
   };
   addEventListener('error', ({ target }) => {
-    if (target.matches?.('link[rel="stylesheet"]')) get(target);
+    if (target.matches?.('link[rel="stylesheet"][href*="/_next/"]')) get(target);
     if (target.matches?.('script[src*="/_next/"]') && (logo() || document.readyState !== 'complete')) get(target);
   }, true);
   addEventListener('load', () => {
-    for (const link of document.querySelectorAll('link[rel="stylesheet"]')) if (!link.sheet) get(link);
+    for (const link of document.querySelectorAll('link[rel="stylesheet"][href*="/_next/"]')) {
+      try {
+        if (link.sheet.cssRules.length) continue;
+      } catch {}
+      get(link);
+    }
     const look = setInterval(() => {
       if (!logo()) clearInterval(look);
       else if (Date.now() - last() > 30000) document.querySelectorAll('script[src*="/_next/"]').forEach(get);
