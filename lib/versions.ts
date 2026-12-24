@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.10',
+    released: '2026-12-24',
+    summary:
+      'If you ask in another language, a screen reader now reads the answer with a voice of that language, and the words that come from a page of the college in English. Before, it read a Spanish answer as if it were English. Answers are unchanged.',
+  },
+  {
     version: 'v4.1.9',
     released: '2026-12-24',
     summary:

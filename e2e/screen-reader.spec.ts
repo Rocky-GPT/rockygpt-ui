@@ -118,6 +118,25 @@ test('the same answer twice is read out twice', async ({ page }) => {
   }
 });
 
+test('an answer in Spanish is read with a Spanish voice, and the words of the college with an English one', async ({ page }) => {
+  await mockChat(
+    page,
+    'La biblioteca está cerrada hoy y abre el 4 de enero.\n\n[Hours](https://www.ramapo.edu/library/hours/)\n\nThe library is closed from December 24 to January 3.',
+    'You are welcome.'
+  );
+  await page.goto('/');
+  await ask(page, '¿Está abierta la biblioteca?');
+  const answer = page.locator('[id^="answer-"]').first();
+  await expect(answer.getByText('La biblioteca está cerrada')).toHaveAttribute('lang', 'es');
+  await expect(answer.getByText('The library is closed')).toHaveAttribute('lang', 'en');
+  await expect(page.getByText('¿Está abierta la biblioteca?')).toHaveAttribute('lang', 'es');
+  const readOut = page.locator('[role="status"][lang]');
+  await expect(readOut).toHaveAttribute('lang', 'es');
+
+  await ask(page, 'thx');
+  await expect(readOut).toHaveAttribute('lang', 'en');
+});
+
 test('emergency steps are read out at once, and not a second time with the answer', async ({ page }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'needs the local deterministic brain stub');
   await page.goto('/');
