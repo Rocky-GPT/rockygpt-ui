@@ -198,7 +198,10 @@ async function revealAnswer(
   signal: AbortSignal,
   onProgress: (content: string) => void
 ): Promise<boolean> {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // Chrome changes the language of the page when it translates it. It can only translate a whole
+  // answer, so a student would read English until the last letter is there.
+  const isTranslated = document.documentElement.lang !== 'en';
+  if (isTranslated || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     onProgress(answer);
     return !signal.aborted;
   }
@@ -1579,7 +1582,15 @@ export default function Home() {
                       </div>
                     ) : (
                       <div className="space-y-4">
+                        {/*
+                          A browser that translates the page puts its own text in place of ours.
+                          From a growing answer it took half sentences, and "borrow a laptop"
+                          became "borrow a lap" in Korean (12-24). So it gets the answer once,
+                          as a new block, when all of it is there.
+                        */}
                         <div
+                          key={m.isTyping ? 'growing' : 'whole'}
+                          translate={m.isTyping ? 'no' : undefined}
                           ref={index === messages.length - 1 ? newestAnswerRef : undefined}
                           aria-busy={m.isTyping || undefined}
                           className={`text-[15px] leading-7 text-foreground prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere] ${
