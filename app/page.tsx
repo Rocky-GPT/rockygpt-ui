@@ -793,18 +793,6 @@ export default function Home() {
     );
   }, []);
 
-  // Home-screen shortcuts in manifest.json open a panel directly. They used to
-  // point at /?q=dining, which nothing read, so they just opened the home page.
-  useEffect(() => {
-    const panel = new URLSearchParams(window.location.search).get('open');
-    if (!panel) return;
-    const openers: Record<string, () => void> = {
-      safety: () => setIsSafetyModalOpen(true),
-    };
-    openers[panel]?.();
-    window.history.replaceState(null, '', window.location.pathname);
-  }, []);
-
   const handleCloseWelcome = useCallback(() => {
     setIsWelcomeModalOpen(false);
     setShouldOpenWelcomeOnLoad(false);
