@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.11',
+    released: '2026-12-24',
+    summary:
+      'In a very long chat the app sends a shorter form of your earlier messages. When it cut one in the middle of an emoji, every later question of that chat failed. Now the chat goes on. Answers are unchanged.',
+  },
+  {
     version: 'v4.1.10',
     released: '2026-12-24',
     summary:
