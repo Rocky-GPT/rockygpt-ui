@@ -144,6 +144,12 @@ test('a page that can never start is loaded again three times, not without end',
     await page.waitForTimeout(100);
   }
   expect(pages).toBe(4);
+  // The logo alone would not tell anybody what to do.
+  const sentence = page.getByText('This is taking a while.');
+  await expect(sentence).toBeHidden();
+  await sentence.evaluate((element) => element.getAnimations().forEach((wait) => wait.finish()));
+  await expect(sentence).toBeVisible();
+  await expect(sentence).toContainText('call 911');
 });
 
 test('a lost file never takes away what somebody is typing', async ({ page }) => {

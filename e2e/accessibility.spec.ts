@@ -262,6 +262,17 @@ test('the answer grows with the letters that a person has set in the browser', a
   await expect(answer).toHaveCSS('font-size', '30px');
 });
 
+test('on a phone turned sideways an answer has two thirds of the screen', async ({ page }) => {
+  // The two bars took 174 of 390 points.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await submitChatQuestion(page);
+  await expect(page.getByRole('main').getByText(CHAT_ANSWER)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Campus safety' })).toBeInViewport({ ratio: 1 });
+  const top = await page.getByRole('banner').boundingBox();
+  const bottom = await page.getByRole('region', { name: 'Ask a question' }).boundingBox();
+  expect(bottom!.y - (top!.y + top!.height)).toBeGreaterThan(390 * 2 / 3);
+});
+
 test('a wide table keeps its words whole', async ({ page }) => {
   // 12-22: next to a long cell, "Graduation" stood in five lines: "Gr ad ua tio n".
   const longCell = 'Applications received later are not listed in the program. '.repeat(8);

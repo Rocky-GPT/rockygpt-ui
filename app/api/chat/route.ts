@@ -178,7 +178,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         requestId,
         403,
         'BOT_BLOCKED',
-        'Automated requests are not allowed on chat.',
+        'The robot check took you for a program. Load the page again and ask once more.',
         false
       );
     }
