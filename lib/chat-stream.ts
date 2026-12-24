@@ -71,6 +71,26 @@ export class ChatStreamError extends Error {
   }
 }
 
+/**
+ * Waits for `work`, but not without end. Only seconds in which the page is awake count, so a
+ * phone that was put away for five minutes still shows the answer that came in the meantime.
+ */
+export async function within<T>(seconds: number, work: Promise<T>, signal: AbortSignal): Promise<T> {
+  let clock: ReturnType<typeof setInterval> | undefined;
+  const tooLong = new Promise<never>((_, giveUp) => {
+    clock = setInterval(() => {
+      seconds -= 1;
+      if (seconds <= 0) giveUp(new ChatStreamError());
+    }, 1000);
+    signal.addEventListener('abort', () => giveUp(signal.reason));
+  });
+  try {
+    return await Promise.race([work, tooLong]);
+  } finally {
+    clearInterval(clock);
+  }
+}
+
 /** Code-written emergency guidance the Brain sends as soon as it detects danger. */
 export interface ChatSafety {
   answer: string;
