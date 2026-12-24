@@ -86,7 +86,7 @@ const ASK_AGAIN = `{
   };
   addEventListener('error', ({ target }) => {
     if (!target.matches?.('script[src*="/_next/"], link[rel="stylesheet"]')) return;
-    if (document.readyState === 'complete' && !document.getElementById('splash')) return;
+    if (target.src && document.readyState === 'complete' && !document.getElementById('splash')) return;
     missing += 1;
     const address = target.src || target.href;
     const ask = () => fetch(address, { cache: 'reload' }).then(({ ok }) => {

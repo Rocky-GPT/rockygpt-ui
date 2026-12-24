@@ -31,6 +31,8 @@ async function visit(name, answer, { path = '/', wait = 6000, real = false } = {
   const context = await browser.newContext(engine === 'firefox' ? { viewport: { width: 390, height: 844 } } : { ...playwright.devices['iPhone 13'], defaultBrowserType: undefined });
   const page = await context.newPage();
   if (real) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  await page.addInitScript(() => { addEventListener('error', (e) => e.target !== window && console.log(`EVENT ${e.target.tagName} ${e.target.rel || ''} ${document.readyState} logo ${Boolean(document.getElementById('splash'))}`), true); addEventListener('load', () => console.log('EVENT load')); });
+  page.on('console', (m) => m.text().startsWith('EVENT') && note(m.text()));
   page.on('pageerror', (e) => note('error ' + String(e).slice(0, 100)));
   await page.goto(`http://127.0.0.1:${server.address().port}${path}`, { waitUntil: 'commit' }).catch((e) => note('goto: ' + String(e).split('\n')[0]));
   const alive = () => page.evaluate((isChat) => {
@@ -45,7 +47,7 @@ async function visit(name, answer, { path = '/', wait = 6000, real = false } = {
   await context.close(); server.closeAllConnections(); server.close();
   return { name, works, lost, pages, files, log };
 }
-const show = (r, good) => { if (!good) bad += 1; console.log(`LOOK ${label} ${engine} ${good ? 'ok ' : 'BAD'} ${r.name}: ${r.works ? `works after ${r.works} ms` : 'does not start'}; page asked ${r.pages} times, ${r.lost} answers lost`); if (!good) console.log(`   LOOK ${r.log.slice(0, 24).join('\n   LOOK ')}`); };
+const show = (r, good) => { if (!good) bad += 1; console.log(`LOOK ${label} ${engine} ${good ? 'ok ' : 'BAD'} ${r.name}: ${r.works ? `works after ${r.works} ms` : 'does not start'}; page asked ${r.pages} times, ${r.lost} answers lost`); if (!good || /style sheet/.test(r.name)) console.log(`   LOOK ${r.log.filter((l) => !/ lost /.test(l)).slice(0, 30).join('\n   LOOK ')}`); };
 const plain = await visit('nothing lost', () => ''); show(plain, plain.works && plain.pages === 1);
 console.log(`LOOK ${label} ${plain.files.length} files`);
 if (!only || only === 'each') for (const file of plain.files) { const r = await visit(file.split('/').pop().slice(0, 40), (q) => (q.file === file && q.again === 0 ? 'lost' : '')); show(r, r.works); }
