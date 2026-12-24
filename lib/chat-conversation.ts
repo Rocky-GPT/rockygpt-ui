@@ -100,8 +100,13 @@ function withoutQuotes(answer: ChatMessageInput): ChatMessageInput {
   return { role: answer.role, content: `${content}\n[quotes from ${titles.join('; ')} not sent again]` };
 }
 
+/** What is left when a text is cut in the middle of an emoji. A whole one doesn't match. */
+const HALF_EMOJI = /[\uD800-\uDFFF]/gu;
+
 /** The exact body the page posts: omittedMessages only when something was left out. */
-function requestBody(messages: ChatMessageInput[], omittedMessages: number): ChatRequest {
+function requestBody(sent: ChatMessageInput[], omittedMessages: number): ChatRequest {
+  // The Brain refuses half an emoji with 422, so every later question of that chat failed (12-24).
+  const messages = sent.map(({ role, content }) => ({ role, content: content.replace(HALF_EMOJI, '') }));
   // An older Brain refuses unknown fields with 422, so a conversation that
   // fits whole keeps sending exactly { messages }.
   return omittedMessages > 0 ? { messages, omittedMessages } : { messages };
