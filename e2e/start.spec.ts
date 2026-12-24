@@ -56,8 +56,12 @@ test('when a file of the program does not arrive, the page loads again by itself
     await route.abort('connectionfailed');
   });
   await page.goto('/', { waitUntil: 'commit' });
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('when is the gym open');
-  await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled();
+  // Safari's engine was still on the first try when the question was typed, so it types again.
+  await expect(async () => {
+    await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('when is the gym open');
+    const send = page.getByRole('button', { name: 'Send message', exact: true });
+    await expect(send).toBeEnabled({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   await expect(lineUnderLogo(page)).toHaveCount(0);
 });
 
