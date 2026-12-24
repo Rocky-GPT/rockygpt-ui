@@ -52,7 +52,7 @@ jobs:
 
       - run: npm ci
 
-      - run: npx playwright install chromium
+      - run: npx playwright install --with-deps chromium webkit
 
       # A local deterministic brain stub exercises the UI's real server route;
       # no model credentials or network calls are used.
