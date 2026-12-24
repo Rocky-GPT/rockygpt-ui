@@ -35,6 +35,9 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "RockyGPT",
   },
+  // The college has not said yes to the app yet, so search engines stay out.
+  // Anybody who has the address can open it. Take this out after the yes.
+  robots: { index: false, follow: false },
   manifest: "/manifest.json",
   icons: {
     icon: [
