@@ -1,5 +1,6 @@
 import { expect, test, type Page } from 'playwright/test';
 import { ask } from './support/ask';
+import { APP_NAME } from '../lib/app-name';
 
 const QUESTION = 'How can I contact Financial Aid?';
 const QUOTA_MESSAGE =
@@ -63,11 +64,11 @@ test('recoverable rate limiting still offers retry', async ({ page }) => {
 
 for (const scenario of [
   { status: 504, code: 'model_timeout', retryable: true,
-    message: 'RockyGPT took too long to answer. Please try again.' },
+    message: `${APP_NAME} took too long to answer. Please try again.` },
   { status: 504, code: 'model_timeout', retryable: false,
-    message: 'RockyGPT took too long to answer.' },
+    message: `${APP_NAME} took too long to answer.` },
   { status: 502, code: 'invalid_model_output', retryable: true,
-    message: 'RockyGPT couldn’t produce a reliable answer. Please try again.' },
+    message: `${APP_NAME} couldn’t produce a reliable answer. Please try again.` },
   { status: 502, code: 'model_provider_error', retryable: true,
     message: 'The AI service couldn’t complete this request. Please try again.' },
 ]) {
@@ -105,7 +106,7 @@ test('a gateway timeout without JSON still explains the timeout and keeps the su
   await page.goto('/');
   await ask(page, QUESTION);
   const alert = page.getByRole('alert').filter({ hasText: 'Support ID:' });
-  await expect(alert).toContainText('RockyGPT took too long to answer. Please try again.');
+  await expect(alert).toContainText(`${APP_NAME} took too long to answer. Please try again.`);
   await expect(alert).toContainText('gateway-timeout-test');
 });
 
@@ -128,19 +129,19 @@ test('a spent AI budget still shows emergency help with Public Safety’s number
   await expect(alert.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
 });
 
-test('when RockyGPT can’t be reached, the 911 and 988 line still shows', async ({ page }) => {
+test('when the bot can’t be reached, the 911 and 988 line still shows', async ({ page }) => {
   await page.route('**/api/chat', (route) => route.abort('failed'));
   await page.goto('/');
   await ask(page, QUESTION);
 
-  const alert = page.getByRole('alert').filter({ hasText: 'couldn’t reach RockyGPT' });
+  const alert = page.getByRole('alert').filter({ hasText: `couldn’t reach ${APP_NAME}` });
   await expect(alert).toContainText('If you or someone else is in danger, call 911.');
   await expect(alert).toContainText('call or text 988');
   await expect(alert.getByRole('link', { name: 'Public Safety' })).toHaveCount(0);
 });
 
 const ANSWER = 'Financial Aid is on the second floor.';
-const UNREACHABLE = /couldn.t reach RockyGPT/i;
+const UNREACHABLE = new RegExp(`couldn.t reach ${APP_NAME}`, 'i');
 
 /** Counts the questions that leave the page and answers each one. */
 async function answerQuestions(page: Page) {

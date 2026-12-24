@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test';
+import { APP_NAME } from '../lib/app-name';
 
 // The welcome tour says nearly the same, with a small "guide".
 const lineUnderLogo = (page: Page) =>
@@ -16,7 +17,7 @@ test('the logo is on the screen before the program has loaded', async ({ browser
 
 test('the logo makes room for the chat', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('textbox', { name: 'Message RockyGPT' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: `Message ${APP_NAME}` })).toBeVisible();
   await expect(lineUnderLogo(page)).toHaveCount(0);
 });
 
@@ -37,7 +38,7 @@ test('a question typed before the program has loaded is kept', async ({ page }) 
     await route.continue();
   });
   await page.goto('/', { waitUntil: 'commit' });
-  const box = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  const box = page.getByRole('textbox', { name: `Message ${APP_NAME}` });
   await box.fill('when is the gym open');
   const send = page.getByRole('button', { name: 'Send message', exact: true });
   await expect(send).toBeDisabled();
@@ -72,7 +73,7 @@ async function expectStarted(page: Page) {
     undefined,
     { timeout: 15_000 },
   );
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('when is the gym open');
+  await page.getByRole('textbox', { name: `Message ${APP_NAME}` }).fill('when is the gym open');
   await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled();
   await expect(page.locator('body')).toHaveCSS('margin', '0px');
 }
@@ -143,6 +144,12 @@ test('a page that can never start is loaded again three times, not without end',
     await page.waitForTimeout(100);
   }
   expect(pages).toBe(4);
+  // The logo alone would not tell anybody what to do.
+  const sentence = page.getByText('This is taking a while.');
+  await expect(sentence).toBeHidden();
+  await sentence.evaluate((element) => element.getAnimations().forEach((wait) => wait.finish()));
+  await expect(sentence).toBeVisible();
+  await expect(sentence).toContainText('call 911');
 });
 
 test('a lost file never takes away what somebody is typing', async ({ page }) => {
@@ -162,12 +169,12 @@ test('a lost file never takes away what somebody is typing', async ({ page }) =>
   await expect(page.locator('link[rel="stylesheet"][href$="?dpl=dpl_test&again"]')).toHaveCount(1);
   await page.waitForTimeout(1_000);
   expect(hasLoadedAgain).toBe(false);
-  await expect(page.getByRole('textbox', { name: 'Message RockyGPT' })).toHaveValue('when is the gym open');
+  await expect(page.getByRole('textbox', { name: `Message ${APP_NAME}` })).toHaveValue('when is the gym open');
   await expect(page.locator('body')).toHaveCSS('margin', '0px');
 });
 
 test('the browser does not remember questions for the next person', async ({ page }) => {
   await page.goto('/');
-  const box = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  const box = page.getByRole('textbox', { name: `Message ${APP_NAME}` });
   await expect(box).toHaveAttribute('autocomplete', 'off');
 });

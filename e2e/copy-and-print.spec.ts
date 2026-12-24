@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test';
+import { APP_NAME } from '../lib/app-name';
 
 async function askFor(page: Page, answer: string) {
   await page.addInitScript(() => {
@@ -11,7 +12,7 @@ async function askFor(page: Page, answer: string) {
   await page.route('**/api/chat', (route) =>
     route.fulfill({ json: { requestId: 'copy-and-print-test', answer, citations: [] } }));
   await page.goto('/');
-  const box = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  const box = page.getByRole('textbox', { name: `Message ${APP_NAME}` });
   await box.fill('when is the library open');
   await box.press('Enter');
   await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
@@ -40,6 +41,9 @@ test('a copied answer holds words and addresses, and no signs of Markdown', asyn
     'Friday\t8 AM to 9 PM',
     'Call (201) 684-7570 or write to library@ramapo.edu.',
   ]);
+  const said = page.getByRole('status').filter({ hasText: /^Copied$/ });
+  await expect(said).toBeVisible();
+  await expect(said).toHaveCount(0);
   // The copy that was needed for a moment is gone again.
   await expect(page.locator('[id^="answer-"]')).toHaveCount(1);
 });

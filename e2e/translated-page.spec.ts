@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test';
+import { APP_NAME } from '../lib/app-name';
 
 const ANSWER = [
   'The library is open until 9 PM today.',
@@ -17,7 +18,7 @@ async function askOnTranslatedPage(page: Page, lang: string) {
     })
   );
   await page.goto('/');
-  const box = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  const box = page.getByRole('textbox', { name: `Message ${APP_NAME}` });
   await box.fill('can i borrow a laptop');
   await page.evaluate((lang) => {
     const texts = (added: Node) => {

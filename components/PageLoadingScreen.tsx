@@ -68,7 +68,6 @@ export function PageLoadingScreen({ onFadeStart }: PageLoadingScreenProps) {
   return (
     <div
       id="splash"
-      aria-hidden="true"
       className={`fixed inset-0 z-[999] flex flex-col items-center justify-center bg-[#09090b] transition-all duration-350 ease-out ${
         isFadingOut ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
       }`}
@@ -77,7 +76,7 @@ export function PageLoadingScreen({ onFadeStart }: PageLoadingScreenProps) {
       <div className="absolute w-[380px] sm:w-[520px] h-[380px] sm:h-[520px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(142,10,38,0.5),rgba(244,168,181,0.12)_45%,transparent_70%)] blur-3xl animate-pulse pointer-events-none" />
 
       {/* Main Logo Container */}
-      <div className="relative flex flex-col items-center gap-4 z-10 select-none">
+      <div aria-hidden="true" className="relative flex flex-col items-center gap-4 z-10 select-none">
         
         {/* Unique Orbital Starlight Crest */}
         <div className="relative flex items-center justify-center">
@@ -118,6 +117,13 @@ export function PageLoadingScreen({ onFadeStart }: PageLoadingScreenProps) {
           )}
         </div>
       </div>
+
+      {/* Only styles, no program: it is for the page whose program never starts. */}
+      <p className="animate-still-loading absolute inset-x-0 bottom-0 mx-auto max-w-sm p-6 text-center text-sm leading-6 text-neutral-300">
+        This is taking a while. Your network may be weak, or your browser may be too old for this page.
+        In danger, call 911. On campus, call Public Safety at{' '}
+        <span className="whitespace-nowrap">201-684-6666</span>.
+      </p>
     </div>
   );
 }
