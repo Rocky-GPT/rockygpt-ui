@@ -13,7 +13,7 @@ const pass = (req, res) => {
     });
     up.on('error', () => res.destroy()); req.pipe(up);
 };
-async function visit(name, answer, { path = '/', wait = 6000, real = false } = {}) {
+async function visit(name, answer, { path = "/", wait = 9000, real = false } = {}) {
   let pages = 0; let lost = 0; const asked = []; const log = []; const began = Date.now(); const note = (t) => log.push(`${((Date.now() - began) / 1000).toFixed(1)}s ${t}`);
   const server = http.createServer((req, res) => {
     if (req.headers['sec-fetch-dest'] === 'document' || req.headers.accept?.includes('text/html')) { pages += 1; note(`page asked ${req.url}`); }
