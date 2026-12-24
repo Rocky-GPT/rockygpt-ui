@@ -143,3 +143,108 @@ test('when RockyGPT can’t be reached, the 911 and 988 line still shows', async
   await expect(alert).toContainText('call or text 988');
   await expect(alert.getByRole('link', { name: 'Public Safety' })).toHaveCount(0);
 });
+
+const ANSWER = 'Financial Aid is on the second floor.';
+const UNREACHABLE = /couldn.t reach RockyGPT/i;
+
+/** Counts the questions that leave the page and answers each one. */
+async function answerQuestions(page: Page) {
+  const questions: string[] = [];
+  await page.route('**/api/chat', async (route) => {
+    questions.push(route.request().postDataJSON().messages.at(-1).content);
+    await route.fulfill({ json: { requestId: 'answer-test', answer: ANSWER, citations: [] } });
+  });
+  return questions;
+}
+
+/**
+ * Vercel's robot check holds a question back until its script has run. It is off in these tests,
+ * so this acts like it (botid 1.5.15) with a script that never runs: only the first question gets
+ * an error, the next ones wait without end, and the event "online" starts the check again.
+ */
+async function breakRobotCheck(page: Page, firstQuestion: 'fails' | 'waits') {
+  await page.addInitScript((first) => {
+    const send = window.fetch;
+    const restarted = new Promise((go) => window.addEventListener('online', go));
+    window.fetch = async (...call) => {
+      if (call[0] === '/api/chat') {
+        if (first === 'fails') {
+          first = 'waits';
+          throw new Event('error');
+        }
+        await restarted;
+      }
+      return send(...call);
+    };
+  }, firstQuestion);
+}
+
+test('after a moment without network "Try again" brings the answer', async ({ page }) => {
+  await breakRobotCheck(page, 'fails');
+  const questions = await answerQuestions(page);
+  await page.goto('/');
+  await submitQuestion(page);
+  const alert = page.getByRole('alert').filter({ hasText: UNREACHABLE });
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('main').getByText(ANSWER)).toBeVisible();
+  expect(questions).toEqual([QUESTION]);
+});
+
+test('a question without any sign ends after 30 seconds and never leaves late', async ({ page }) => {
+  await page.clock.install();
+  await breakRobotCheck(page, 'waits');
+  const questions = await answerQuestions(page);
+  await page.goto('/');
+  await submitQuestion(page);
+  await expect(page.getByText('Sending your question…')).toBeVisible();
+  await page.clock.runFor(30_000);
+  const alert = page.getByRole('alert').filter({ hasText: UNREACHABLE });
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('main').getByText(ANSWER)).toBeVisible();
+  expect(questions).toEqual([QUESTION]);
+});
+
+test('after Stop the next question does not wait for the old robot check', async ({ page }) => {
+  await breakRobotCheck(page, 'waits');
+  const questions = await answerQuestions(page);
+  await page.goto('/');
+  await submitQuestion(page);
+  await page.getByRole('button', { name: 'Stop response' }).click();
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('is the library open');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(page.getByRole('main').getByText(ANSWER)).toBeVisible();
+  expect(questions).toEqual(['is the library open']);
+});
+
+test('a connection that goes silent ends too', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    window.fetch = async (...call) =>
+      call[0] === '/api/chat'
+        ? new Response(new ReadableStream(), { headers: { 'Content-Type': 'text/event-stream' } })
+        : send(...call);
+  });
+  await page.goto('/');
+  await submitQuestion(page);
+  await expect(page.getByText('Sending your question…')).toBeVisible();
+  await page.clock.runFor(65_000);
+  const alert = page.getByRole('alert').filter({ hasText: 'ended before an answer arrived' });
+  await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('a phone that was put away for five minutes still gets its answer', async ({ page }) => {
+  await page.clock.install();
+  let answer = () => {};
+  await page.route('**/api/chat', async (route) => {
+    await new Promise<void>((go) => (answer = go));
+    await route.fulfill({ json: { requestId: 'answer-test', answer: ANSWER, citations: [] } });
+  });
+  await page.goto('/');
+  const asked = page.waitForRequest('**/api/chat');
+  await submitQuestion(page);
+  await asked;
+  await page.clock.fastForward('05:00');
+  answer();
+  await expect(page.getByRole('main').getByText(ANSWER)).toBeVisible();
+});
