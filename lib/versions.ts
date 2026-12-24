@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.12',
+    released: '2026-12-24',
+    summary:
+      'The privacy page says two more things now: if you type a Social Security number, a card number or your R number, the app takes it out before your question leaves your device, and what you type stays yours. And 330 old pictures that no page used are gone. Answers are unchanged.',
+  },
+  {
     version: 'v4.1.11',
     released: '2026-12-24',
     summary:
