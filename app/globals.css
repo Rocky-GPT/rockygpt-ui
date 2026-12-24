@@ -396,6 +396,13 @@ body {
   will-change: transform, opacity;
 }
 
+/* Until the logo goes, they wait at the place where they start. They waited at their last place
+   before, and jumped away when a click on Send was half done (12-24). */
+[data-starting]
+  :is(.animate-hero-header, .animate-hero-greeting, .animate-hero-prompt, .animate-hero-pill, .animate-hero-input) {
+  animation-play-state: paused;
+}
+
 /* Gemini / Apple Intelligence Thinking Shimmer */
 @keyframes textShimmer {
   0% {

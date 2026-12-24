@@ -1379,8 +1379,11 @@ export default function Home() {
   const lastQuestion = messages.findLastIndex((message) => message.role === 'user');
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-x-clip font-sans">
-      <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
+    <div
+      className="relative flex min-h-dvh flex-col overflow-x-clip font-sans"
+      data-starting={!isSplashDismissed || undefined}
+    >
+      <header ref={headerRef} className="sticky top-0 z-50 bg-background print:static animate-hero-header">
         <div className="container flex h-14 max-w-2xl mx-auto items-center justify-between px-4">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-white">
@@ -1442,7 +1445,7 @@ export default function Home() {
           {messages.length === 0 && (
             <div className="flex flex-col gap-8 pt-8">
               <div
-                className={`space-y-1 ${isSplashDismissed ? 'animate-hero-greeting' : 'opacity-0'}`}
+                className="space-y-1 animate-hero-greeting"
                 style={{ animationDelay: '40ms' }}
               >
                 <p className="text-muted-foreground text-lg">Hi roadrunner</p>
@@ -1457,7 +1460,7 @@ export default function Home() {
                   <button
                     key={q}
                     onClick={() => handleSuggestionClick(q)}
-                    className={`flex items-center gap-3 text-left hover:opacity-70 transition-opacity ${isSplashDismissed ? 'animate-hero-prompt' : 'opacity-0'}`}
+                    className="flex items-center gap-3 text-left hover:opacity-70 transition-opacity animate-hero-prompt"
                     style={{ animationDelay: `${120 + index * 50}ms` }}
                   >
                     <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
@@ -1478,7 +1481,7 @@ export default function Home() {
                   <button
                     key={label}
                     onClick={action}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-muted hover:bg-muted/70 text-sm font-medium transition-colors ${isSplashDismissed ? 'animate-hero-pill' : 'opacity-0'}`}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-muted hover:bg-muted/70 text-sm font-medium transition-colors animate-hero-pill"
                     style={{ animationDelay: `${180 + index * 35}ms` }}
                   >
                     <Icon className="w-4 h-4 text-muted-foreground" />
@@ -1853,7 +1856,7 @@ export default function Home() {
       {/* Input Area */}
       <section
         aria-label="Ask a question"
-        className={`fixed inset-x-0 bottom-0 z-[70] print:hidden bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
+        className="fixed inset-x-0 bottom-0 z-[70] print:hidden bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 animate-hero-input"
       >
         <div className="mx-auto flex max-w-2xl min-w-0 items-center gap-2 sm:gap-3">
           <button
