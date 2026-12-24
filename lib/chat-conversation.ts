@@ -48,6 +48,26 @@ export const MAX_REQUEST_BYTES = 60 * 1_024;
 
 const encoder = new TextEncoder();
 
+/**
+ * A Social Security number, a student's R number, or a card number. Ramapo's policy 410 protects
+ * them, and the bot has no use for them, so they never leave the student's device.
+ */
+const PRIVATE_NUMBERS =
+  /(^|[^\w-])(?:\d{3}([- ]?)\d{2}\2\d{4}|r#? ?\d{8}|00\d{6}|((?:[3-6]\d|2[2-7])\d{2}([- ]?)(?:\d{4}\4\d{4}\4\d{4}|\d{6}\4\d{5})))(?![\w-])/gi;
+export const PRIVATE_NUMBER = '[private number removed by the app]';
+
+/** The check digit that every card number has. It lets other long numbers through. */
+function isCardNumber(text: string): boolean {
+  const digits = [...text.replace(/\D/g, '')].reverse().map(Number);
+  const sum = digits.reduce((total, digit, index) => total + (index % 2 ? (digit * 2) % 9 || digit : digit), 0);
+  return sum % 10 === 0;
+}
+
+function withoutPrivateNumbers(text: string): string {
+  return text.replace(PRIVATE_NUMBERS, (found, before: string, _separator, card?: string) =>
+    card && !isCardNumber(card) ? found : before + PRIVATE_NUMBER);
+}
+
 function clip(message: ChatMessageInput, limit: number): ChatMessageInput {
   if (message.content.length <= limit) return message;
   // A bare ellipsis read as a complete answer, so the model could deny what
@@ -80,8 +100,13 @@ function withoutQuotes(answer: ChatMessageInput): ChatMessageInput {
   return { role: answer.role, content: `${content}\n[quotes from ${titles.join('; ')} not sent again]` };
 }
 
+/** What is left when a text is cut in the middle of an emoji. A whole one doesn't match. */
+const HALF_EMOJI = /[\uD800-\uDFFF]/gu;
+
 /** The exact body the page posts: omittedMessages only when something was left out. */
-function requestBody(messages: ChatMessageInput[], omittedMessages: number): ChatRequest {
+function requestBody(sent: ChatMessageInput[], omittedMessages: number): ChatRequest {
+  // The Brain refuses half an emoji with 422, so every later question of that chat failed (12-24).
+  const messages = sent.map(({ role, content }) => ({ role, content: content.replace(HALF_EMOJI, '') }));
   // An older Brain refuses unknown fields with 422, so a conversation that
   // fits whole keeps sending exactly { messages }.
   return omittedMessages > 0 ? { messages, omittedMessages } : { messages };
@@ -135,7 +160,8 @@ export function buildChatRequest(
     // Keep the failed turn's place without replaying support IDs or error details
     // as model instructions. Its user question remains available for follow-ups.
     if (message.isError) return [{ role: 'assistant', content: FAILED_TURN_MESSAGE }];
-    const { role, content } = message;
+    const { role } = message;
+    const content = role === 'user' ? withoutPrivateNumbers(message.content) : message.content;
     if (!content) return [];
     if (index === answers.at(-1)) return [clip({ role, content }, MAX_LATEST_ANSWER_CHARACTERS)];
     if (role === 'user' || index === answers.at(-2)) return [clip({ role, content }, MAX_HISTORY_MESSAGE_CHARACTERS)];
@@ -147,7 +173,10 @@ export function buildChatRequest(
       ? [message, { role: 'assistant', content: FAILED_TURN_MESSAGE }]
       : [message]);
 
-  const current: ChatMessageInput = { role: currentUserMessage.role, content: currentUserMessage.content };
+  const current: ChatMessageInput = {
+    role: currentUserMessage.role,
+    content: withoutPrivateNumbers(currentUserMessage.content),
+  };
   for (let start = 0; start <= history.length; start += 1) {
     // The Brain requires a conversation to open with a user turn.
     if (start < history.length && history[start].role !== 'user') continue;

@@ -8,7 +8,7 @@
 
 'use client';
 
-import { readChatStream, ChatStreamError, type ChatSafety } from '@/lib/chat-stream';
+import { readChatStream, within, ChatStreamError, type ChatSafety } from '@/lib/chat-stream';
 import { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bot, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
@@ -26,6 +26,9 @@ import { useViewportBand } from '@/lib/visual-viewport';
 import { MAX_MESSAGE_LENGTH } from '@/lib/brain-api';
 import { useAccessibleDialog } from '@/components/useAccessibleDialog';
 import { buildChatRequest } from '@/lib/chat-conversation';
+import { answerText } from '@/lib/answer-text';
+import { textDirection } from '@/lib/text-direction';
+import { languageOf, rehypeLanguage } from '@/lib/text-language';
 
 interface ChatMessage {
   id: string;
@@ -137,6 +140,13 @@ const IS_DEVELOPMENT = process.env.NODE_ENV === 'development';
 const ANSWER_REVEAL_INTERVAL_MS = 20;
 const ANSWER_REVEAL_MIN_CHARS = 3;
 const ANSWER_REVEAL_MAX_STEPS = 120;
+// How long the copy of an answer for screen readers stays on the page.
+const READ_OUT_MS = 10_000;
+// The server answers at once, though the answer itself takes longer. Without any sign for this
+// long, the network is gone, or Vercel's robot check hangs, which runs before a question leaves.
+const FIRST_SIGN_SECONDS = 30;
+// The server gives up after 60 seconds. A connection that is still open then is dead.
+const ANSWER_SECONDS = 65;
 let localMessageSequence = 0;
 
 /**
@@ -189,10 +199,14 @@ function chatClientToken(): string {
 
 async function revealAnswer(
   answer: string,
+  shown: string,
   signal: AbortSignal,
   onProgress: (content: string) => void
 ): Promise<boolean> {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // Chrome changes the language of the page when it translates it. It can only translate a whole
+  // answer, so a student would read English until the last letter is there.
+  const isTranslated = document.documentElement.lang !== 'en';
+  if (isTranslated || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     onProgress(answer);
     return !signal.aborted;
   }
@@ -202,9 +216,12 @@ async function revealAnswer(
     ANSWER_REVEAL_MIN_CHARS,
     Math.ceil(characters.length / ANSWER_REVEAL_MAX_STEPS)
   );
-  let visible = '';
+  // Emergency steps that are on the screen already stay there. Only the rest types.
+  const start = answer.startsWith(shown) ? Array.from(shown).length : 0;
+  let visible = characters.slice(0, start).join('');
+  if (visible) onProgress(visible);
 
-  for (let index = 0; index < characters.length; index += charactersPerStep) {
+  for (let index = start; index < characters.length; index += charactersPerStep) {
     if (signal.aborted) return false;
     await new Promise<void>((resolve) => window.setTimeout(resolve, ANSWER_REVEAL_INTERVAL_MS));
     if (signal.aborted) return false;
@@ -215,12 +232,28 @@ async function revealAnswer(
   return true;
 }
 
+// On a phone, the on-screen keyboard comes up with the focus and covers the answer.
+const hasRealKeyboard = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+/**
+ * The words of an answer for a screen reader, with a short stop after every
+ * line and every cell of a table. Without it a menu is one long sentence.
+ */
+const withPauses = (words: string) =>
+  words.replace(/\t/g, ', ').replace(/([\p{L}\p{N})])\n/gu, '$1.\n');
+
 const TRANSACT_BALANCE_URL = 'https://idx.transactcampus.com/accounts/ramapo-edu/id-card/home';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
+
+// Ramapo's phone numbers in any form (201 684 7570), and every other US number that is written like
+// one, such as a help line (1-800-601-7200). On the college's pages it takes no other number (12-23).
+const PHONE = String.raw`\(?201\)?[-.\s]?684[-.\s]?\d{4}|(?:1[-.\s])?(?:\([2-9]\d{2}\)\s?|[2-9]\d{2}[-.])\d{3}[-.]\d{4}`;
+const ONLY_PHONE = new RegExp(`^(?:${PHONE})$`);
+const PHONES = new RegExp(String.raw`(?:^|[^\w\[])(${PHONE})(?=[^\w\]]|$)`, 'g');
 
 // Helper to auto-link phone numbers, emails and ramapo.edu addresses
 function linkSmartChips(text: string): string {
@@ -236,7 +269,7 @@ function linkSmartChips(text: string): string {
   // "[url](url)" markdown, so code spans and fences are set aside first.
   let protectedText = text.replace(/```[\s\S]*?```|`[^`\n]+`/g, (code) => protectLink(code));
   protectedText = protectedText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, label, href) => {
-    if (/^\(?201\)?[-.\s]?684[-.\s]?\d{4}$/.test(label.trim())) {
+    if (ONLY_PHONE.test(label.trim())) {
       const clean = label.replace(/[^\d]/g, '');
       href = 'tel:' + clean;
     }
@@ -263,15 +296,12 @@ function linkSmartChips(text: string): string {
     }
   );
 
-  // 2. Auto-link unlinked Ramapo phone numbers ((201) 684-XXXX, 201-684-XXXX, 201.684.XXXX)
-  protectedText = protectedText.replace(
-    /(?:^|[^\w\d\[])(\(?201\)?[-.\s]?684[-.\s]?\d{4})(?=[^\w\d\]]|$)/g,
-    (m, phone) => {
-      const clean = phone.replace(/[^\d]/g, '');
-      const prefix = m.startsWith(phone) ? '' : m[0];
-      return `${prefix}${protectLink(`[${phone}](tel:${clean})`)}`;
-    }
-  );
+  // 2. Auto-link phone numbers
+  protectedText = protectedText.replace(PHONES, (m, phone) => {
+    const clean = phone.replace(/[^\d]/g, '');
+    const prefix = m.startsWith(phone) ? '' : m[0];
+    return `${prefix}${protectLink(`[${phone}](tel:${clean})`)}`;
+  });
 
   // 6. Natural phrasing transformation for smart chips & links (replaces robotic colon notation)
   protectedText = protectedText.replace(
@@ -339,12 +369,14 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
         <h4 className="mb-2 mt-4 text-sm font-semibold leading-snug text-foreground first:mt-0" {...domProps(props)} />
       ),
       ul: ({ ...props }) => (
-        <ul className="mb-3 list-disc space-y-1 pl-6 marker:text-muted-foreground" {...domProps(props)} />
+        <ul className="mb-3 list-disc space-y-1 ps-6 marker:text-muted-foreground" {...domProps(props)} />
       ),
       ol: ({ ...props }) => (
-        <ol className="mb-3 list-decimal space-y-1 pl-6 marker:text-muted-foreground" {...domProps(props)} />
+        <ol className="mb-3 list-decimal space-y-1 ps-6 marker:text-muted-foreground" {...domProps(props)} />
       ),
-      li: ({ ...props }) => <li className="pl-1 leading-7" {...domProps(props)} />,
+      li: ({ ...props }) => <li className="ps-1 leading-7" {...domProps(props)} />,
+      // An answer never loads a picture, because its address can come from anywhere. Its words stay.
+      img: ({ alt }) => <>{alt}</>,
       a: ({ href, children, ...props }) => {
         const textContent =
           typeof children === 'string'
@@ -352,8 +384,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
             : Array.isArray(children)
               ? children.map((child) => (typeof child === 'string' ? child : '')).join('')
               : '';
-        const isPhone =
-          href?.startsWith('tel:') || /^\(?201\)?[-.\s]?684[-.\s]?\d{4}$/.test(textContent.trim());
+        const isPhone = href?.startsWith('tel:') || ONLY_PHONE.test(textContent.trim());
 
         if (isPhone) {
           const telHref = href?.startsWith('tel:')
@@ -362,7 +393,9 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
           return (
             <a
               href={telHref}
-              className="inline cursor-pointer font-medium text-rose-400 underline decoration-1 decoration-rose-500/40 underline-offset-4 transition-colors hover:text-rose-300 hover:decoration-rose-300 active:opacity-70"
+              // In an Arabic sentence "(201) 684-7570" turned into "7570-684 (201)" (12-24).
+              dir="ltr"
+              className="cursor-pointer whitespace-nowrap font-medium text-rose-400 underline decoration-1 decoration-rose-500/40 underline-offset-4 transition-colors hover:text-rose-300 hover:decoration-rose-300 active:opacity-70"
               title={`Call ${textContent}`}
               {...domProps(props)}
             >
@@ -382,12 +415,12 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
             </a>
           );
         }
+        // An address that is not safe ("javascript:…") arrives here empty.
+        if (!href) return <>{children}</>;
         const safeHref =
-          href?.startsWith('http://') ||
-          href?.startsWith('https://') ||
-          href?.startsWith('tel:') ||
-          href?.startsWith('mailto:') ||
-          href?.startsWith('#')
+          href.startsWith('http://') ||
+          href.startsWith('https://') ||
+          href.startsWith('#')
             ? href
             : `https://${href}`;
 
@@ -418,7 +451,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
       ),
       blockquote: ({ ...props }) => (
         <blockquote
-          className="my-4 border-l-2 border-rose-400/50 pl-4 text-muted-foreground"
+          className="my-4 border-s-2 border-rose-400/50 ps-4 text-muted-foreground"
           {...domProps(props)}
         />
       ),
@@ -431,7 +464,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
       thead: ({ ...props }) => <thead className="bg-muted/50" {...domProps(props)} />,
       th: ({ ...props }) => (
         <th
-          className="border border-border/50 px-2.5 py-2 text-left font-bold [overflow-wrap:normal] sm:px-4"
+          className="border border-border/50 px-2.5 py-2 text-start font-bold [overflow-wrap:normal] sm:px-4"
           {...domProps(props)}
         />
       ),
@@ -444,7 +477,11 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
   );
 
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={[rehypeLanguage]}
+      components={components}
+    >
       {linkSmartChips(content)}
     </ReactMarkdown>
   );
@@ -751,18 +788,6 @@ export default function Home() {
     setMealPrompt(mealQuestion(hour, diningHidden));
   }, [diningHidden]);
 
-  // Home-screen shortcuts in manifest.json open a panel directly. They used to
-  // point at /?q=dining, which nothing read, so they just opened the home page.
-  useEffect(() => {
-    const panel = new URLSearchParams(window.location.search).get('open');
-    if (!panel) return;
-    const openers: Record<string, () => void> = {
-      safety: () => setIsSafetyModalOpen(true),
-    };
-    openers[panel]?.();
-    window.history.replaceState(null, '', window.location.pathname);
-  }, []);
-
   const handleCloseWelcome = useCallback(() => {
     setIsWelcomeModalOpen(false);
     setShouldOpenWelcomeOnLoad(false);
@@ -810,9 +835,15 @@ export default function Home() {
 
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const actionMenuTriggerRef = useRef<HTMLButtonElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const lastQuestionRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState('');
+  // What a student types before the program has loaded stands only in the box.
+  // The next change on the page emptied it, and Send stayed off (12-23).
+  useEffect(() => {
+    setInput(chatInputRef.current?.value ?? '');
+  }, []);
   const activeRequestRef = useRef<ActiveChatRequest | null>(null);
   // The checked answer and its metadata, held while its text reveals, so Stop
   // can settle it whole instead of keeping a bare fragment (09-29).
@@ -822,6 +853,44 @@ export default function Home() {
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  // What a screen reader says by itself. An answer types itself in small steps,
+  // and no screen reader can follow that: it said "Sending your question…" and
+  // then nothing. In an emergency it said the parts of the steps in any order,
+  // "call 911" last (12-23). So the words come in one piece, into a hidden copy.
+  // The copy goes away again, or a student would meet the answer twice on the
+  // way through the page.
+  const alarmRef = useRef<HTMLDivElement>(null);
+  const readOutRef = useRef<HTMLDivElement>(null);
+  const safetyNoticeRef = useRef<HTMLDivElement>(null);
+  const newestAnswerRef = useRef<HTMLDivElement>(null);
+  const alarmedStepsRef = useRef('');
+  const wasLoadingRef = useRef(false);
+  useEffect(() => {
+    const isFinished = wasLoadingRef.current && !isLoading;
+    wasLoadingRef.current = isLoading;
+    const alarm = alarmRef.current;
+    const readOut = readOutRef.current;
+    if (!alarm || !readOut) return;
+    if (!isFinished) {
+      alarm.textContent = readOut.textContent = alarmedStepsRef.current = '';
+      return;
+    }
+    // The emergency steps have been read out already. Only the rest is new.
+    const answer = newestAnswerRef.current?.innerText ?? '';
+    const steps = alarmedStepsRef.current;
+    readOut.lang = newestAnswerRef.current?.querySelector<HTMLElement>('[lang]')?.lang ?? 'en';
+    readOut.textContent = withPauses(answer.startsWith(steps) ? answer.slice(steps.length) : answer);
+    const timer = window.setTimeout(() => {
+      alarm.textContent = readOut.textContent = '';
+    }, READ_OUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isLoading]);
+  useEffect(() => {
+    if (!safetyNotice || !alarmRef.current) return;
+    alarmedStepsRef.current = safetyNoticeRef.current?.innerText ?? '';
+    alarmRef.current.textContent = withPauses(alarmedStepsRef.current);
+  }, [safetyNotice]);
 
   // `isLoading` mirrored into a ref, so an async caller that captured
   // `sendMessage` once still reads a value that is current at await time
@@ -896,10 +965,19 @@ export default function Home() {
     setDeferredPrompt(null);
   };
 
+  // Stop, a suggestion, Try again and New chat go away with their own click, and
+  // the focus of a student who works with the keyboard went away with them.
+  const keepKeyboardFocus = () => {
+    if (hasRealKeyboard() && document.activeElement?.matches(':focus-visible')) {
+      chatInputRef.current?.focus();
+    }
+  };
+
   // Stop owns the whole visible lifecycle and immediately removes an empty
   // assistant placeholder. Clearing the active request prevents an older
   // aborted request from settling a newer request's loading state.
   const stopGeneration = () => {
+    keepKeyboardFocus();
     triggerHaptic('warning');
     const activeRequest = activeRequestRef.current;
     activeRequest?.controller.abort();
@@ -935,6 +1013,7 @@ export default function Home() {
   // it grew long the only way out was a new tab. A new chat also cancels any
   // answer still on its way, so it cannot land in the fresh thread.
   const startNewChat = () => {
+    keepKeyboardFocus();
     activeRequestRef.current?.controller.abort();
     activeRequestRef.current = null;
     settledAnswerRef.current = null;
@@ -996,10 +1075,12 @@ export default function Home() {
     activeRequestRef.current = { controller, assistantMessageId };
     const isCurrent = () =>
       !controller.signal.aborted && activeRequestRef.current?.controller === controller;
+    const early: { safety?: ChatSafety } = {};
+    let hasReply = false;
 
     try {
       const chatRequest = buildChatRequest(historyMessages, userMessage);
-      const upstreamResponse = await fetch('/api/chat', {
+      const question = fetch('/api/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1009,8 +1090,10 @@ export default function Home() {
         body: JSON.stringify(chatRequest),
         signal: controller.signal,
       });
+      const upstreamResponse = await within(FIRST_SIGN_SECONDS, question, controller.signal);
+      hasReply = true;
 
-      const response = await readChatStream(
+      const answer = readChatStream(
         upstreamResponse,
         (label, detail, draft) => {
           if (isCurrent()) {
@@ -1021,13 +1104,12 @@ export default function Home() {
         },
         {
           onSafety: (safety) => {
+            early.safety = safety;
             if (isCurrent()) setSafetyNotice(safety);
           },
         }
       );
-      // The final answer opens with the same block, and a failure carries its
-      // own emergency help, so the early notice never shows twice.
-      if (isCurrent()) setSafetyNotice(null);
+      const response = await within(ANSWER_SECONDS, answer, controller.signal);
       if (!response.ok) {
         throw await chatFailureFromResponse(response);
       }
@@ -1068,8 +1150,10 @@ export default function Home() {
         })
       );
 
+      // The answer opens with the block that the early notice showed, so it takes its place.
       const revealCompleted = await revealAnswer(
         finalAnswer,
+        early.safety?.answer ?? '',
         controller.signal,
         (partialAnswer) => {
           setMessages((prev) =>
@@ -1096,7 +1180,11 @@ export default function Home() {
         requestAnimationFrame(() => triggerHaptic('nudge', 1));
       }
     } catch (error: unknown) {
-      if (isCurrent()) setSafetyNotice(null);
+      if (!hasReply) {
+        // Vercel's robot check loads its script only once. When that failed, every later question
+        // waited for it without end (12-23). This event makes it start again.
+        window.dispatchEvent(new Event('online'));
+      }
       if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
         setMessages((prev) =>
           prev.flatMap((msg) => {
@@ -1107,14 +1195,16 @@ export default function Home() {
       } else {
         console.error('Chat error:', error);
         triggerHaptic('error');
+        // A question that was given up must not leave after all.
+        controller.abort();
         const requestFailure =
           error instanceof ChatRequestFailure
             ? error
             : new ChatRequestFailure(
-                error instanceof ChatStreamError
-                  ? error.message
-                  : error instanceof TypeError
+                !hasReply || error instanceof TypeError
                   ? 'We couldn’t reach RockyGPT. Check your connection and try again.'
+                  : error instanceof ChatStreamError
+                  ? error.message
                   : 'Something went wrong while getting an answer. Please try again.'
               );
         const errorIdentity = createLocalMessageIdentity();
@@ -1131,8 +1221,9 @@ export default function Home() {
               requestId: requestFailure.requestId,
               isError: true,
               resources: requestFailure.resources,
-              emergency: requestFailure.emergency,
-              emergencySources: requestFailure.emergencySources,
+              // A failure must not take away the steps that the student was reading.
+              emergency: early.safety?.answer ?? requestFailure.emergency,
+              emergencySources: early.safety?.citations ?? requestFailure.emergencySources,
               retryContent: requestFailure.retryable ? userMessage.content : undefined,
               retryUserMessageId: userMessage.id,
               retryAt: requestFailure.retryAt,
@@ -1144,6 +1235,7 @@ export default function Home() {
       if (settledAnswerRef.current?.id === assistantMessageId) settledAnswerRef.current = null;
       if (activeRequestRef.current?.controller === controller) {
         activeRequestRef.current = null;
+        setSafetyNotice(null);
         setLoading(false);
       }
     }
@@ -1156,7 +1248,7 @@ export default function Home() {
     // On a phone the on-screen keyboard covers the answer, so sending dismisses
     // it. With a mouse and a real keyboard there is nothing to dismiss, and
     // dropping focus forces a click before every follow-up question.
-    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    if (hasRealKeyboard()) {
       chatInputRef.current?.focus();
     } else {
       chatInputRef.current?.blur();
@@ -1165,6 +1257,7 @@ export default function Home() {
   };
 
   const handleSuggestionClick = (q: string) => {
+    keepKeyboardFocus();
     sendMessage(q);
   };
 
@@ -1173,6 +1266,7 @@ export default function Home() {
     // With another answer in flight sendMessage refuses, so removing the
     // failed turn first used to delete the question and send nothing.
     if (isLoadingRef.current || activeRequestRef.current) return;
+    keepKeyboardFocus();
     const retryHistory = messages.filter(
       (message) =>
         message.id !== failedMessage.id && message.id !== failedMessage.retryUserMessageId
@@ -1181,9 +1275,9 @@ export default function Home() {
     void sendMessage(failedMessage.retryContent, retryHistory);
   };
 
-  const handleCopyContent = async (content: string) => {
+  const handleCopyAnswer = async (id: string) => {
     try {
-      await navigator.clipboard.writeText(content);
+      await navigator.clipboard.writeText(answerText(document.getElementById(`answer-${id}`)!));
       triggerHaptic('success');
     } catch (error) {
       console.error('Clipboard error:', error);
@@ -1191,8 +1285,18 @@ export default function Home() {
     }
   };
 
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior });
+  // The first sentence is the answer, and the college's own words below it can
+  // fill three phone screens. So the view follows a growing answer only until
+  // its question reaches the top. It used to follow it to the end, and then the
+  // answer itself was off the screen (12-23).
+  const showLatest = (behavior: ScrollBehavior) => {
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const question = lastQuestionRef.current?.getBoundingClientRect().top;
+    const header = headerRef.current?.offsetHeight ?? 0;
+    const start = question === undefined ? end : window.scrollY + question - header - 16;
+    const target = Math.min(start, end);
+    // Never back up: a student may be reading on while the answer still types.
+    if (target > window.scrollY) window.scrollTo({ top: target, behavior });
   };
 
   useEffect(() => {
@@ -1202,10 +1306,10 @@ export default function Home() {
     if (messages.length === 0) return;
     const frame = window.requestAnimationFrame(() => {
       const latest = messages[messages.length - 1];
-      scrollToBottom(latest?.isTyping ? 'auto' : 'smooth');
+      showLatest(latest?.isTyping ? 'auto' : 'smooth');
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [messages, isLoading]);
+  }, [messages, isLoading, safetyNotice]);
 
   // Treat the campus actions popup as a keyboard-operable menu. Unlike the
   // full dialogs below it does not trap focus, but closing it always returns
@@ -1261,19 +1365,22 @@ export default function Home() {
     };
   }, [closeCampusActions, isActionMenuClosing, isActionMenuOpen]);
 
+  const lastQuestion = messages.findLastIndex((message) => message.role === 'user');
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip font-sans">
-      <header className={`sticky top-0 z-50 bg-background ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
+      <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
         <div className="container flex h-14 max-w-2xl mx-auto items-center justify-between px-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-white">
+          {/* With big letters set in the browser, the name gets shorter, not the row of buttons:
+              Safety was pushed off the screen (12-24). */}
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black text-white">
               <Bot className="h-5 w-5" />
             </div>
-            <span className="text-lg font-semibold tracking-tight">RockyGPT</span>
+            <h1 className="truncate pr-0.5 text-lg font-semibold tracking-tight">RockyGPT</h1>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {messages.length > 0 && (
               <button
                 type="button"
@@ -1330,7 +1437,7 @@ export default function Home() {
                 style={{ animationDelay: '40ms' }}
               >
                 <p className="text-muted-foreground text-lg">Hi roadrunner</p>
-                <h1 className="text-3xl font-semibold tracking-tight">What can I help with?</h1>
+                <h2 className="text-3xl font-semibold tracking-tight">What can I help with?</h2>
               </div>
 
               <div className="space-y-3">
@@ -1344,7 +1451,7 @@ export default function Home() {
                     className={`flex items-center gap-3 text-left hover:opacity-70 transition-opacity ${isSplashDismissed ? 'animate-hero-prompt' : 'opacity-0'}`}
                     style={{ animationDelay: `${120 + index * 50}ms` }}
                   >
-                    <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
+                    <span className={`w-2.5 h-2.5 shrink-0 rounded-full ${color}`} />
                     <span className="text-foreground">{q}</span>
                   </button>
                 ))}
@@ -1388,17 +1495,29 @@ export default function Home() {
             return (
               <div
                 key={m.id}
+                ref={index === lastQuestion ? lastQuestionRef : undefined}
                 className={`flex flex-col gap-4 ${m.role === 'user' ? 'items-end' : 'items-start w-full'}`}
-                style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 160px' }}
+                // The browser leaves out messages far off the screen. The newest one stays,
+                // because words that are not drawn can't be read out.
+                style={{
+                  contentVisibility: index === messages.length - 1 ? 'visible' : 'auto',
+                  containIntrinsicSize: 'auto 160px',
+                }}
               >
                 {m.role === 'user' ? (
                   <div className="max-w-[80%]">
-                    <div className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[15px] whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <h2 className="sr-only">You said</h2>
+                    <div
+                      dir={textDirection(m.content)}
+                      lang={languageOf(m.content)}
+                      className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[0.9375rem] whitespace-pre-wrap [overflow-wrap:anywhere]"
+                    >
                       {m.content}
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3 w-full">
+                    <h2 className="sr-only">RockyGPT said</h2>
                     <div className="flex items-end gap-3">
                       <Sparkles className="h-5 w-5 text-white" />
                       <div className="flex items-center gap-2">
@@ -1415,7 +1534,7 @@ export default function Home() {
                         className="w-full rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm text-foreground"
                       >
                         {m.emergency && (
-                          <p className="mb-3 font-semibold leading-6">
+                          <p className="mb-3 whitespace-pre-line font-semibold leading-6">
                             {m.emergency}
                             {m.emergencySources?.map((source) => (
                               <a
@@ -1462,9 +1581,20 @@ export default function Home() {
                       </div>
                     ) : (
                       <div className="space-y-4">
+                        {/*
+                          A browser that translates the page puts its own text in place of ours.
+                          From a growing answer it took half sentences, and "borrow a laptop"
+                          became "borrow a lap" in Korean (12-24). So it gets the answer once,
+                          as a new block, when all of it is there.
+                        */}
                         <div
+                          key={m.isTyping ? 'growing' : 'whole'}
+                          id={`answer-${m.id}`}
+                          translate={m.isTyping ? 'no' : undefined}
+                          ref={index === messages.length - 1 ? newestAnswerRef : undefined}
                           aria-busy={m.isTyping || undefined}
-                          className={`text-[15px] leading-7 text-foreground prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere] ${
+                          dir={textDirection(m.content)}
+                          className={`text-[0.9375rem] leading-7 text-foreground prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere] ${
                             m.isTyping ? 'rocky-answer-typing' : ''
                           }`}
                         >
@@ -1482,7 +1612,7 @@ export default function Home() {
                               type="button"
                               aria-label="Copy answer"
                               data-no-haptic="true"
-                              onClick={() => handleCopyContent(m.content)}
+                              onClick={() => handleCopyAnswer(m.id)}
                               className="inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/5 hover:text-foreground"
                             >
                               <Copy className="h-4 w-4" />
@@ -1511,7 +1641,8 @@ export default function Home() {
                                   key={question}
                                   type="button"
                                   onClick={() => handleSuggestionClick(question)}
-                                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-border/70 bg-background px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:border-[#f4a8b5]/60 hover:bg-muted hover:text-foreground"
+                                  dir={textDirection(question)}
+                                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-border/70 bg-background px-3 py-2 text-start text-sm text-muted-foreground transition-colors hover:border-[#f4a8b5]/60 hover:bg-muted hover:text-foreground"
                                 >
                                   <Sparkles aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                                   <span className="min-w-0">{question}</span>
@@ -1534,15 +1665,19 @@ export default function Home() {
                 {/*
                   Verified, code-written guidance, sent as soon as the Brain sees
                   danger: it waited for the whole answer before (29 s on 09-29).
-                  It sits outside the polite status, so progress updates don't
-                  re-announce it, and it is never labelled a draft.
+                  A screen reader hears it from the hidden alarm below. It is
+                  never labelled a draft.
                 */}
                 {safetyNotice && (
-                  <div
-                    role="alert"
+                  <section
+                    aria-label="Emergency steps"
                     className="w-full rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm font-semibold leading-6 text-foreground"
                   >
-                    <div className="prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere]">
+                    <div
+                      ref={safetyNoticeRef}
+                      dir={textDirection(safetyNotice.answer)}
+                      className="prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere]"
+                    >
                       <AnswerMarkdown content={safetyNotice.answer} />
                     </div>
                     {safetyNotice.citations.length > 0 && (
@@ -1550,7 +1685,7 @@ export default function Home() {
                         <SourceLinks citations={safetyNotice.citations} />
                       </div>
                     )}
-                  </div>
+                  </section>
                 )}
                 <div role="status" aria-live="polite" aria-atomic="true" className="flex min-w-0 items-start gap-2.5 py-1">
                   <Sparkles className="h-5 w-5 text-[#f4a8b5] animate-thinking-star shrink-0" />
@@ -1566,7 +1701,10 @@ export default function Home() {
                     {draftPreview && (
                       <div className="mt-3 text-zinc-500 dark:text-zinc-400">
                         <div className="mb-1 text-xs font-medium">Draft · not verified</div>
-                        <div className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
+                        <div
+                          dir={textDirection(draftPreview)}
+                          className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]"
+                        >
                           {draftPreview}
                         </div>
                       </div>
@@ -1575,9 +1713,10 @@ export default function Home() {
                 </div>
               </>
             )}
-          <div ref={messagesEndRef} />
         </div>
       </main>
+      <div ref={alarmRef} role="alert" className="sr-only" />
+      <div ref={readOutRef} role="status" aria-live="polite" className="sr-only" />
 
       {/* Campus Quick Actions Hub (Full screen height above prompt area) */}
       {isActionMenuOpen && (
@@ -1612,7 +1751,7 @@ export default function Home() {
                   {
                     icon: Printer,
                     label: 'Print Locations',
-                    desc: 'Wepa cloud printing kiosks',
+                    desc: 'Fishbowl & Learning Commons',
                     action: () => setIsPrintModalOpen(true),
                     color: 'text-[#f4a8b5] bg-[#4d161d]/80 border-[#8E0A26]/40',
                   },
@@ -1704,8 +1843,9 @@ export default function Home() {
       )}
 
       {/* Input Area */}
-      <div
-        className={`fixed inset-x-0 bottom-0 z-[70] bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
+      <section
+        aria-label="Ask a question"
+        className={`fixed inset-x-0 bottom-0 z-[70] print:hidden bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
       >
         <div className="mx-auto flex max-w-2xl min-w-0 items-center gap-2 sm:gap-3">
           <button
@@ -1732,6 +1872,10 @@ export default function Home() {
                 id="chat-input"
                 ref={chatInputRef}
                 name="message"
+                // Chrome kept every question and offered it to the next person at the same
+                // computer, although the privacy page says that a chat ends with its tab (12-24).
+                autoComplete="off"
+                dir="auto"
                 className="min-w-0 flex-1 bg-transparent px-3 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground sm:px-5"
                 placeholder="Ask RockyGPT"
                 value={input}
@@ -1766,7 +1910,7 @@ export default function Home() {
             Built for Roadrunners. Ask, explore, and verify.
           </p>
         </div>
-      </div>
+      </section>
 
       <PrintModal isOpen={isPrintModalOpen} onClose={() => setIsPrintModalOpen(false)} />
       <SafetyModal isOpen={isSafetyModalOpen} onClose={() => setIsSafetyModalOpen(false)} />
@@ -1778,10 +1922,7 @@ export default function Home() {
           handleSuggestionClick(prompt);
         }}
       />
-      <PageLoadingScreen
-        onFadeStart={handleSplashFadeStart}
-        onComplete={() => setIsSplashDismissed(true)}
-      />
+      <PageLoadingScreen onFadeStart={handleSplashFadeStart} />
 
       {showIOSInstructions && (
         <IOSInstallInstructions onClose={() => setShowIOSInstructions(false)} />
@@ -1816,9 +1957,9 @@ function IOSInstallInstructions({ onClose }: { onClose: () => void }) {
         className="bg-background rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-border"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 id="ios-install-title" className="text-lg font-bold mb-3">
+        <h2 id="ios-install-title" className="text-lg font-bold mb-3">
           Add RockyGPT to your Home Screen
-        </h3>
+        </h2>
         <ol className="mb-5 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
             In Safari, tap the <span className="font-medium text-foreground">Share</span> button

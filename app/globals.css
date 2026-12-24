@@ -5,6 +5,9 @@
    light-mode shade on this dark UI (the emergency number dropped to about
    3.4:1). Key the variant to the class the root layout always sets. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* An iPhone with Safari's page zoom at 150% or more, or very big letters in a narrow window. The
+   emergency number was cut off there (12-24). */
+@custom-variant tiny (@media (width < 17.5rem));
 
 @theme {
   /* Tailwind v4 ships no `xs`. 360px is the narrowest width where the header
@@ -283,6 +286,20 @@ body {
 .animate-magical-backlight {
   animation: magicalBacklightPulse 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
+}
+
+/* The bar under the logo on a first visit */
+@keyframes splashBar {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.animate-splash-bar {
+  animation: splashBar linear both;
 }
 
 /* Home Page Staggered Magical Entrance */

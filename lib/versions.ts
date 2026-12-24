@@ -17,6 +17,78 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.11',
+    released: '2026-12-24',
+    summary:
+      'In a very long chat the app sends a shorter form of your earlier messages. When it cut one in the middle of an emoji, every later question of that chat failed. Now the chat goes on. Answers are unchanged.',
+  },
+  {
+    version: 'v4.1.10',
+    released: '2026-12-24',
+    summary:
+      'If you ask in another language, a screen reader now reads the answer with a voice of that language, and the words that come from a page of the college in English. Before, it read a Spanish answer as if it were English. Answers are unchanged.',
+  },
+  {
+    version: 'v4.1.9',
+    released: '2026-12-24',
+    summary:
+      'Answers in Arabic, Hebrew, Farsi and Urdu are now shown from right to left. Before, times and phone numbers in them were torn apart. If you set bigger letters in your browser, the answer grows too, and on a zoomed phone the emergency numbers are no longer cut off. The copy button gives you clean words, with the address behind each link, ready to send to a friend. And on a printed answer, no line is covered any more. Answers are unchanged.',
+  },
+  {
+    version: 'v4.1.8',
+    released: '2026-12-24',
+    summary:
+      'If your browser translates this site, you now get the whole answer in your language, all at once. Before, sentences were cut in the middle. Your browser no longer keeps your questions for the next person at the same computer. And when a weak network loses a part of the page, the page repairs itself. Before, it stayed on the logo. Answers are unchanged.',
+  },
+  {
+    version: 'v4.1.7',
+    released: '2026-12-23',
+    summary:
+      'If your connection drops for a moment, "Try again" now brings your answer. It used to wait without end. You can tap every phone number in an answer to call it, help lines too, and no number is cut into two lines. Answers are unchanged.',
+  },
+  {
+    version: 'v4.1.6',
+    released: '2026-12-23',
+    summary:
+      'A question you type while the page is still loading is no longer lost. The site now asks search engines not to list it. Nothing looks different, and answers are unchanged.',
+  },
+  {
+    version: 'v4.1.5',
+    released: '2026-12-23',
+    summary:
+      'If you type a Social Security number, a card number or your R number, the app takes it out before your question leaves your device. RockyGPT never needs one. Nothing looks different, and answers are unchanged.',
+  },
+  {
+    version: 'v4.1.4',
+    released: '2026-12-23',
+    summary:
+      'The page opens faster. On a slow phone the logo is there after 1 second instead of 2, and you can type 1 second earlier. When you come back from this page, the chat is there right away. Nothing looks different, and answers are unchanged.',
+  },
+  {
+    version: 'v4.1.3',
+    released: '2026-12-23',
+    summary:
+      'An answer can no longer load a picture from another website, and a link with an unsafe address is plain text. The site can no longer ask for your location, because the map that needed it is gone. Nothing looks different, and answers are unchanged.',
+  },
+  {
+    version: 'v4.1.2',
+    released: '2026-12-23',
+    summary:
+      'RockyGPT is easier to use with a screen reader: it reads the finished answer out loud, and a heading says who wrote each message. If you use the keyboard instead of a mouse, you keep your place after you pick a suggested question, press Stop, try again or start a new chat. Nothing looks different, and answers are unchanged.',
+  },
+  {
+    version: 'v4.1.1',
+    released: '2026-12-23',
+    summary:
+      'The link to the emergency alerts in the Campus Safety window opens the right Ramapo page again. Answers are unchanged.',
+  },
+  {
+    version: 'v4.1.0',
+    released: '2026-12-23',
+    summary:
+      'RockyGPT remembers much more of a long chat: about 40 of your questions instead of 11. So you can come back to something you asked much earlier. A long answer now shows its beginning, not its end. If you ask something in an emergency, the numbers to call show at once and no longer wait for the rest of the answer. The Print Locations window names the places where students can print now: the Fishbowl and four floors of the Learning Commons. Words in a table are no longer cut in the middle on a phone.',
+  },
+  {
     version: 'v4.0.0',
     released: '2026-12-23',
     summary:

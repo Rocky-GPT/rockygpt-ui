@@ -227,15 +227,15 @@ export function WelcomeModal({
         <div className="flex items-center gap-2.5 px-4 sm:px-5 py-3.5 border-b border-border bg-card/40 shrink-0">
           <Sparkles className="h-5 w-5 text-[#f4a8b5] shrink-0 animate-sparkle-magical" />
           <div className="min-w-0">
-            <h3 id="onboarding-modal-title" className="text-sm font-semibold text-foreground truncate">
+            <h2 id="onboarding-modal-title" className="text-sm font-semibold text-foreground truncate">
               {currentMeta.title}
-            </h3>
-            <p className="text-[11px] text-muted-foreground truncate">
+            </h2>
+            <p className="text-[0.6875rem] text-muted-foreground truncate">
               {currentMeta.subtitle}
             </p>
           </div>
 
-          <span className="ml-auto hidden shrink-0 rounded-full border border-[#8a2432]/50 bg-[#4d161d]/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#f4a8b5] xs:inline">
+          <span className="ml-auto hidden shrink-0 rounded-full border border-[#8a2432]/50 bg-[#4d161d]/60 px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-[#f4a8b5] xs:inline">
             Beta
           </span>
           <button
@@ -256,16 +256,16 @@ export function WelcomeModal({
             <div className="space-y-3">
               {/* Hero Headline & Subtext */}
               <div className="px-1 pt-0.5 space-y-1 animate-magical-item" style={{ animationDelay: '120ms' }}>
-                <h4 className="text-sm sm:text-base font-bold text-foreground leading-snug">
+                <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug">
                   Everything Ramapo, one conversation away.
-                </h4>
-                <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed">
+                </h3>
+                <p className="text-[0.6875rem] sm:text-xs text-muted-foreground leading-relaxed">
                   Direct, verified answers for dining, shuttles, room codes, faculty, clubs, and campus events.
                 </p>
               </div>
 
               {/* 4 Core Pillars Grid */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 tiny:grid-cols-1 gap-2">
                 <div
                   className="flex items-center gap-2.5 p-2.5 rounded-xl border border-border bg-[#1c1c20] shadow-xs animate-magical-item"
                   style={{ animationDelay: '220ms' }}
@@ -277,7 +277,7 @@ export function WelcomeModal({
                     <div className="text-xs font-semibold leading-snug text-foreground">
                       {diningHidden ? 'Campus Dining' : 'Live Dining'}
                     </div>
-                    <div className="text-[10px] leading-snug text-muted-foreground">
+                    <div className="text-[0.625rem] leading-snug text-muted-foreground">
                       {diningHidden ? 'Places & meal plans' : 'Birch menus & cafes'}
                     </div>
                   </div>
@@ -292,7 +292,7 @@ export function WelcomeModal({
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-semibold leading-snug text-foreground">Shuttle Loops</div>
-                    <div className="text-[10px] leading-snug text-muted-foreground">Train & campus loops</div>
+                    <div className="text-[0.625rem] leading-snug text-muted-foreground">Train & campus loops</div>
                   </div>
                 </div>
 
@@ -305,7 +305,7 @@ export function WelcomeModal({
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-semibold leading-snug text-foreground">Room Finder</div>
-                    <div className="text-[10px] leading-snug text-muted-foreground">Buildings & classrooms</div>
+                    <div className="text-[0.625rem] leading-snug text-muted-foreground">Buildings & classrooms</div>
                   </div>
                 </div>
 
@@ -318,14 +318,14 @@ export function WelcomeModal({
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-semibold leading-snug text-foreground">100+ Clubs</div>
-                    <div className="text-[10px] leading-snug text-muted-foreground">Orgs & CSI events</div>
+                    <div className="text-[0.625rem] leading-snug text-muted-foreground">Orgs & CSI events</div>
                   </div>
                 </div>
               </div>
 
               {/* Trust Footer Bar */}
               <div
-                className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-2 rounded-xl bg-card/60 border border-border text-[11px] text-muted-foreground animate-magical-item"
+                className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-2 rounded-xl bg-card/60 border border-border text-[0.6875rem] text-muted-foreground animate-magical-item"
                 style={{ animationDelay: '620ms' }}
               >
                 <span className="inline-flex items-center gap-1">
@@ -339,7 +339,7 @@ export function WelcomeModal({
                 </span>
               </div>
 
-              <p className="px-1 text-[11px] leading-relaxed text-muted-foreground animate-magical-item" style={{ animationDelay: '680ms' }}>
+              <p className="px-1 text-[0.6875rem] leading-relaxed text-muted-foreground animate-magical-item" style={{ animationDelay: '680ms' }}>
                 An independent student project. Not affiliated with or endorsed by Ramapo College.
               </p>
             </div>
@@ -347,7 +347,7 @@ export function WelcomeModal({
 
           {/* ================= STEP 2: The Story Behind RockyGPT ================= */}
           {step === 2 && (
-            <div className="border-l-2 border-[#f4a8b5] pl-4 space-y-3.5 my-1 text-xs sm:text-[13px] leading-relaxed text-muted-foreground">
+            <div className="border-l-2 border-[#f4a8b5] pl-4 space-y-3.5 my-1 text-xs sm:text-[0.8125rem] leading-relaxed text-muted-foreground">
               <p className="animate-magical-item" style={{ animationDelay: '80ms' }}>
                 RockyGPT began with a promise I made during my 2023 SGA election campaign to improve Rocky the Roadrunner and make campus information easier for students to access.
               </p>
@@ -360,14 +360,14 @@ export function WelcomeModal({
 
               {/* Signature: names the "I" the story is told in */}
               <div className="flex items-center gap-2.5 pt-0.5 animate-magical-item" style={{ animationDelay: '320ms' }}>
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#8a2432]/60 bg-[#4d161d]/70 text-[11px] font-semibold text-[#f4a8b5]">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#8a2432]/60 bg-[#4d161d]/70 text-[0.6875rem] font-semibold text-[#f4a8b5]">
                   DR
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-foreground leading-tight">
                     Daniel Rajakumar
                   </div>
-                  <div className="text-[11px] text-muted-foreground leading-tight">
+                  <div className="text-[0.6875rem] text-muted-foreground leading-tight">
                     Class of ’26 · Developer of RockyGPT
                   </div>
                 </div>
@@ -409,7 +409,7 @@ export function WelcomeModal({
                         <Icon className="h-5 w-5 text-[#f4a8b5] shrink-0" />
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-foreground truncate">{item.label}</div>
-                          <div className="text-[11px] text-muted-foreground truncate">{item.desc}</div>
+                          <div className="text-[0.6875rem] text-muted-foreground truncate">{item.desc}</div>
                         </div>
                       </div>
                       
@@ -440,7 +440,7 @@ export function WelcomeModal({
                     {activeDemoTab === 'map' && 'Campus Map & Room Finder'}
                     {activeDemoTab === 'clubs' && 'Student Clubs & CSI Events'}
                   </span>
-                  <span className="text-[10px] rounded-full bg-[#8a2432]/20 text-[#f4a8b5] px-2 py-0.5 border border-[#8a2432]/40 font-medium shrink-0">
+                  <span className="text-[0.625rem] rounded-full bg-[#8a2432]/20 text-[#f4a8b5] px-2 py-0.5 border border-[#8a2432]/40 font-medium shrink-0">
                     {activeDemoTab === 'dining' && (diningHidden ? 'Meal Plans' : "Today's Menu")}
                     {activeDemoTab === 'shuttles' && 'Schedules'}
                     {activeDemoTab === 'map' && 'Campus Map'}
@@ -460,15 +460,15 @@ export function WelcomeModal({
 
                       {/* 2x2 Equalized Capability Grid */}
                       <div className="grid grid-cols-2 gap-1.5 py-0.5">
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Utensils className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">{diningHidden ? 'Places to Eat' : 'Daily Specials'}</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <CreditCard className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Meal Swipes</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-[#f4a8b5] inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-[#f4a8b5] inline-flex items-center gap-1.5 font-medium truncate">
                           {diningHidden ? (
                             <ShoppingBag className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           ) : (
@@ -476,14 +476,14 @@ export function WelcomeModal({
                           )}
                           <span className="truncate">{diningHidden ? 'Flex Dollars' : 'Vegan / Halal'}</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Coffee className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Campus Cafes</span>
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1.5 text-xs truncate">
-                        <span className="text-muted-foreground shrink-0 text-[11px]">Try asking:</span>
+                        <span className="text-muted-foreground shrink-0 text-[0.6875rem]">Try asking:</span>
                         <span className="font-medium text-[#f4a8b5] italic truncate">{diningHidden ? '“how much is the cheapest meal plan”' : '“yo what’s birch serving for lunch rn”'}</span>
                       </div>
                     </>
@@ -497,26 +497,26 @@ export function WelcomeModal({
 
                       {/* 2x2 Equalized Capability Grid */}
                       <div className="grid grid-cols-2 gap-1.5 py-0.5">
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Train className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Train Station Loop</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Repeat className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Campus Loop</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <ShoppingBag className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Weekend Mall Trips</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Clock className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Next Departures</span>
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1.5 text-xs truncate">
-                        <span className="text-muted-foreground shrink-0 text-[11px]">Try asking:</span>
+                        <span className="text-muted-foreground shrink-0 text-[0.6875rem]">Try asking:</span>
                         <span className="font-medium text-[#f4a8b5] italic truncate">“when does the next train shuttle pull up”</span>
                       </div>
                     </>
@@ -530,26 +530,26 @@ export function WelcomeModal({
 
                       {/* 2x2 Equalized Capability Grid */}
                       <div className="grid grid-cols-2 gap-1.5 py-0.5">
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <BookOpen className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Classrooms & Labs</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Building2 className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Student Center & CSI</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Printer className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Printer Locations</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Car className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Campus Parking</span>
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1.5 text-xs truncate">
-                        <span className="text-muted-foreground shrink-0 text-[11px]">Try asking:</span>
+                        <span className="text-muted-foreground shrink-0 text-[0.6875rem]">Try asking:</span>
                         <span className="font-medium text-[#f4a8b5] italic truncate">“how do i get to the csi office in the sc”</span>
                       </div>
                     </>
@@ -563,26 +563,26 @@ export function WelcomeModal({
 
                       {/* 2x2 Equalized Capability Grid */}
                       <div className="grid grid-cols-2 gap-1.5 py-0.5">
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Code2 className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Academic & Tech</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Gamepad2 className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Sports & Esports</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-[#8a2432]/20 border border-[#8a2432]/40 text-[#f4a8b5] inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-[#8a2432]/20 border border-[#8a2432]/40 text-[#f4a8b5] inline-flex items-center gap-1.5 font-medium truncate">
                           <Gift className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Free Food Events</span>
                         </span>
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
+                        <span className="text-[0.625rem] px-2 py-1 rounded-lg bg-card/80 border border-border text-foreground inline-flex items-center gap-1.5 font-medium truncate">
                           <Landmark className="h-3 w-3 text-[#f4a8b5] shrink-0" />
                           <span className="truncate">Greek Life & SGA</span>
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1.5 text-xs truncate">
-                        <span className="text-muted-foreground shrink-0 text-[11px]">Try asking:</span>
+                        <span className="text-muted-foreground shrink-0 text-[0.6875rem]">Try asking:</span>
                         <span className="font-medium text-[#f4a8b5] italic truncate">“any campus events with free food this week”</span>
                       </div>
                     </>
@@ -614,7 +614,7 @@ export function WelcomeModal({
                         <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-0 h-0 border-x-4 border-x-transparent border-b-4 border-b-[#f4a8b5]" />
                       )}
                       <Icon className="h-4 w-4 text-[#f4a8b5]" />
-                      <span className="text-[11px]">{tab.label}</span>
+                      <span className="text-[0.6875rem]">{tab.label}</span>
                     </div>
                   );
                 })}

@@ -1,5 +1,6 @@
 import axeCore, { type AxeResults } from 'axe-core';
 import { expect, test, type Locator, type Page, type Route } from 'playwright/test';
+import { ask } from './support/ask';
 
 const CHAT_QUESTION = 'When does the library close?';
 const CHAT_ANSWER = 'The library closes at 10 PM tonight.';
@@ -42,15 +43,20 @@ async function expectNoHighImpactAxeFindings(page: Page, context: string) {
   // running samples half-faded text — it reported sky-300 as #487a90 — and
   // fails contrast on colours the page never actually settles at. Wait for the
   // finite animations to stop; looping ones (pulses, the thinking star) never
-  // finish and must not be waited on.
-  await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => {
-      const iterations = animation.effect?.getTiming().iterations ?? 1;
-      return iterations === Infinity || animation.playState !== 'running';
-    })
+  // finish and must not be waited on. Behind the loading screen nothing has
+  // started to move yet, so the header must be there too.
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector('header')!).opacity === '1' &&
+      document.getAnimations().every((animation) => {
+        const iterations = animation.effect?.getTiming().iterations ?? 1;
+        return iterations === Infinity || animation.playState !== 'running';
+      })
   );
 
-  await page.addScriptTag({ content: axeCore.source });
+  // Not addScriptTag: it takes the blame for any other script that the page's
+  // own security policy stops at that moment.
+  await page.evaluate(axeCore.source);
   const results = (await page.evaluate(async () => {
     const axe = (
       window as typeof window & {
@@ -148,7 +154,7 @@ test('primary chat flow works entirely by keyboard and passes Axe', async ({ pag
   await page.keyboard.press('Enter');
 
   await expect(page.getByText(CHAT_QUESTION, { exact: true })).toBeVisible();
-  await expect(page.getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
   // Follow-ups sit in the conversation under the answer they follow, so they
   // cover nothing and stay put while a student types their own question.
   const followUp = page
@@ -228,6 +234,33 @@ test('layout reflows at a 200% zoom-equivalent viewport', async ({ page }, testI
   await expectNoHighImpactAxeFindings(page, '200-percent-zoom-reflow');
 });
 
+test('on a phone zoomed to 200% the emergency number and its button stay whole', async ({ page }) => {
+  // Safari's page zoom makes an iPhone 195 points wide. The Safety button was pushed off the
+  // screen there, and its window showed 201-684-6 (12-24).
+  await page.setViewportSize({ width: 195, height: 332 });
+  await submitChatQuestion(page);
+  await expect(page.getByRole('main').getByText(CHAT_ANSWER)).toBeVisible();
+  const safety = page.getByRole('button', { name: 'Campus safety' });
+  await expect(safety).toBeInViewport({ ratio: 1 });
+  await safety.click();
+  for (const number of ['201-684-6666', '201-684-7432']) {
+    const cut = await page
+      .getByRole('dialog')
+      .getByText(number, { exact: true })
+      .evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(cut, number).toBeLessThanOrEqual(0);
+  }
+});
+
+test('the answer grows with the letters that a person has set in the browser', async ({ page }) => {
+  // It had a size of its own: everything else on the page grew, the answer stayed small (12-24).
+  await submitChatQuestion(page);
+  const answer = page.getByRole('main').getByText(CHAT_ANSWER);
+  await expect(answer).toHaveCSS('font-size', '15px');
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  await expect(answer).toHaveCSS('font-size', '30px');
+});
+
 test('a wide table keeps its words whole', async ({ page }) => {
   // 12-22: next to a long cell, "Graduation" stood in five lines: "Gr ad ua tio n".
   const longCell = 'Applications received later are not listed in the program. '.repeat(8);
@@ -265,6 +298,77 @@ test('a wide table keeps its words whole', async ({ page }) => {
     pageWidth: document.documentElement.scrollWidth,
   }));
   expect(pageWidth).toBeLessThanOrEqual(viewportWidth + 1);
+});
+
+test('a phone number is never cut in two', async ({ page }) => {
+  // On a phone the emergency number stood in two lines: "201-" and "684-6666" (12-23).
+  const numbers = ['201-684-6666', '(201) 684-7570', '1-800-601-7200'];
+  await page.unroute('**/api/chat');
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'phone-number-test',
+        // Some of the lines end in the middle of the number, however wide the screen is.
+        answer: Array.from(
+          { length: 24 },
+          (_, length) => `${'word '.repeat(length)}${numbers[length % 3]}`
+        ).join('\n\n'),
+        citations: [],
+        uiActions: [],
+        suggestedQuestions: [],
+      }),
+    })
+  );
+  await submitChatQuestion(page);
+  await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
+
+  const lines = await page
+    .getByRole('link', { name: /^\S* ?\d{3}-\d{4}$/ })
+    .evaluateAll((links) => links.map((link) => link.firstElementChild!.getClientRects().length));
+  expect(lines).toEqual(Array(24).fill(1));
+});
+
+test('a long answer is shown from its start', async ({ page }) => {
+  // 12-23: the chat followed an answer to its end. On a phone the first sentence, which is
+  // the answer itself, was off the screen whenever the page's own words came below it.
+  const directAnswer = 'Submit the online form of the Registrar to switch your major.';
+  const answers = [
+    `${directAnswer}\n\n${"The Registrar’s page says a lot more about it. ".repeat(150)}`,
+    'You are welcome.',
+  ];
+  await page.unroute('**/api/chat');
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        requestId: 'long-answer-test',
+        answer: answers.shift(),
+        citations: [],
+        uiActions: [],
+        suggestedQuestions: [],
+      }),
+    })
+  );
+  const copyButtons = page.getByRole('button', { name: 'Copy answer' });
+  const headerBottom = await page
+    .getByRole('banner')
+    .evaluate((header) => header.getBoundingClientRect().bottom);
+
+  await submitChatQuestion(page);
+  await expect(copyButtons).toHaveCount(1);
+  await expect(page.getByRole('main').getByText(directAnswer)).toBeInViewport({ ratio: 1 });
+  await expect(copyButtons.first()).not.toBeInViewport();
+  const question = await page.getByText(CHAT_QUESTION).boundingBox();
+  expect(question!.y).toBeGreaterThanOrEqual(headerBottom);
+
+  // A short answer after it is shown whole, down to its buttons.
+  await ask(page, 'thx');
+  await expect(copyButtons).toHaveCount(2);
+  await expect(page.getByRole('main').getByText('You are welcome.')).toBeInViewport({ ratio: 1 });
+  await expect(copyButtons.nth(1)).toBeInViewport();
 });
 
 // Whether the server's own words reach the alert depends on the code, not the
@@ -347,7 +451,7 @@ for (const failure of [
       await expect(retry).toBeEnabled({ timeout: 5_000 });
     }
     await retry.click();
-    await expect(page.getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
     await expect(alert).toBeHidden();
     expect(attempts).toBe(2);
   });
@@ -396,6 +500,6 @@ test('network failure explains the connection problem and can be retried', async
   await expect(alert).not.toContainText(/failed to fetch|networkerror/i);
 
   await alert.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText(CHAT_ANSWER, { exact: true })).toBeVisible();
   expect(attempts).toBe(2);
 });
