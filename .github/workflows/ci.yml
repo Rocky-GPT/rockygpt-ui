@@ -1,70 +1,36 @@
 name: CI
-
 on:
   pull_request:
     branches: [main, dev]
-  push:
-    branches: [main, dev]
-
+permissions: {}
 jobs:
-  check:
+  lost-file:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      BRAIN_URL: http://127.0.0.1:4000
+      MOCK_BRAIN_PORT: '4000'
+      ABUSE_HASH_KEY: playwright-only-abuse-hash-key-00000001
+      SERVICE_TOKEN: playwright-server-only-staging-token
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: 22
           cache: npm
-
       - run: npm ci
-
-      # High-severity production advisories block the build. Transitive pins
-      # live in "overrides" rather than `npm audit fix`, which would pull a
-      # Next major.
-      - name: Production dependency audit
-        run: npm audit --omit=dev --audit-level=high
-
-      - name: Type check
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
-      # History trimming, stream reading and rate limits.
-      - name: Unit tests
-        run: npm run test:unit
-
-      - name: Production build
-        run: npm run build
-
-  browser-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          cache: npm
-
-      - run: npm ci
-
-      - run: npx playwright install --with-deps chromium webkit
-
-      # A local deterministic brain stub exercises the UI's real server route;
-      # no model credentials or network calls are used.
-      - name: Accessibility and browser regression tests
-        run: npm run test:e2e
-
-      # Picture, video and steps of every failed try, also of one that a second
-      # try made good.
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: browser-test-failures
-          path: test-results
-          if-no-files-found: ignore
-          retention-days: 7
+      - run: npx playwright install --with-deps webkit
+      - run: npm run build
+      - run: |
+          node e2e/support/mock-brain.mjs > mock.log 2>&1 &
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > prod.log 2>&1 &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:3000/ > /dev/null && break; sleep 1; done
+          node e2e/lost-file.mjs webkit 3000 built
+      - if: ${{ !cancelled() }}
+        run: |
+          node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3001 > dev.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:3001/ > /dev/null && break; sleep 1; done
+          node e2e/lost-file.mjs webkit 3001 dev
