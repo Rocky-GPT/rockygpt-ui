@@ -6,7 +6,9 @@ test.skip(
 );
 
 function sourceAddress(projectName: string, finalOctet: number): string {
-  const projectOffset = projectName.includes('mobile') ? 1 : 0;
+  const projectOffset = ['desktop-chromium', 'mobile-chromium', 'iphone-webkit'].indexOf(
+    projectName
+  );
   return `203.0.${finalOctet}.${10 + projectOffset}`;
 }
 

@@ -8,7 +8,7 @@
 
 'use client';
 
-import { readChatStream, ChatStreamError, type ChatSafety } from '@/lib/chat-stream';
+import { readChatStream, within, ChatStreamError, type ChatSafety } from '@/lib/chat-stream';
 import { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bot, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
@@ -24,6 +24,9 @@ import { useViewportBand } from '@/lib/visual-viewport';
 import { MAX_MESSAGE_LENGTH } from '@/lib/brain-api';
 import { useAccessibleDialog } from '@/components/useAccessibleDialog';
 import { buildChatRequest } from '@/lib/chat-conversation';
+import { answerText } from '@/lib/answer-text';
+import { textDirection } from '@/lib/text-direction';
+import { languageOf, rehypeLanguage } from '@/lib/text-language';
 
 interface ChatMessage {
   id: string;
@@ -137,6 +140,11 @@ const ANSWER_REVEAL_MIN_CHARS = 3;
 const ANSWER_REVEAL_MAX_STEPS = 120;
 // How long the copy of an answer for screen readers stays on the page.
 const READ_OUT_MS = 10_000;
+// The server answers at once, though the answer itself takes longer. Without any sign for this
+// long, the network is gone, or Vercel's robot check hangs, which runs before a question leaves.
+const FIRST_SIGN_SECONDS = 30;
+// The server gives up after 60 seconds. A connection that is still open then is dead.
+const ANSWER_SECONDS = 65;
 let localMessageSequence = 0;
 
 /**
@@ -193,7 +201,10 @@ async function revealAnswer(
   signal: AbortSignal,
   onProgress: (content: string) => void
 ): Promise<boolean> {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // Chrome changes the language of the page when it translates it. It can only translate a whole
+  // answer, so a student would read English until the last letter is there.
+  const isTranslated = document.documentElement.lang !== 'en';
+  if (isTranslated || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     onProgress(answer);
     return !signal.aborted;
   }
@@ -236,6 +247,12 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+// Ramapo's phone numbers in any form (201 684 7570), and every other US number that is written like
+// one, such as a help line (1-800-601-7200). On the college's pages it takes no other number (12-23).
+const PHONE = String.raw`\(?201\)?[-.\s]?684[-.\s]?\d{4}|(?:1[-.\s])?(?:\([2-9]\d{2}\)\s?|[2-9]\d{2}[-.])\d{3}[-.]\d{4}`;
+const ONLY_PHONE = new RegExp(`^(?:${PHONE})$`);
+const PHONES = new RegExp(String.raw`(?:^|[^\w\[])(${PHONE})(?=[^\w\]]|$)`, 'g');
+
 // Helper to auto-link phone numbers, emails and ramapo.edu addresses
 function linkSmartChips(text: string): string {
   if (!text) return '';
@@ -250,7 +267,7 @@ function linkSmartChips(text: string): string {
   // "[url](url)" markdown, so code spans and fences are set aside first.
   let protectedText = text.replace(/```[\s\S]*?```|`[^`\n]+`/g, (code) => protectLink(code));
   protectedText = protectedText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, label, href) => {
-    if (/^\(?201\)?[-.\s]?684[-.\s]?\d{4}$/.test(label.trim())) {
+    if (ONLY_PHONE.test(label.trim())) {
       const clean = label.replace(/[^\d]/g, '');
       href = 'tel:' + clean;
     }
@@ -277,15 +294,12 @@ function linkSmartChips(text: string): string {
     }
   );
 
-  // 2. Auto-link unlinked Ramapo phone numbers ((201) 684-XXXX, 201-684-XXXX, 201.684.XXXX)
-  protectedText = protectedText.replace(
-    /(?:^|[^\w\d\[])(\(?201\)?[-.\s]?684[-.\s]?\d{4})(?=[^\w\d\]]|$)/g,
-    (m, phone) => {
-      const clean = phone.replace(/[^\d]/g, '');
-      const prefix = m.startsWith(phone) ? '' : m[0];
-      return `${prefix}${protectLink(`[${phone}](tel:${clean})`)}`;
-    }
-  );
+  // 2. Auto-link phone numbers
+  protectedText = protectedText.replace(PHONES, (m, phone) => {
+    const clean = phone.replace(/[^\d]/g, '');
+    const prefix = m.startsWith(phone) ? '' : m[0];
+    return `${prefix}${protectLink(`[${phone}](tel:${clean})`)}`;
+  });
 
   // 6. Natural phrasing transformation for smart chips & links (replaces robotic colon notation)
   protectedText = protectedText.replace(
@@ -353,12 +367,12 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
         <h4 className="mb-2 mt-4 text-sm font-semibold leading-snug text-foreground first:mt-0" {...domProps(props)} />
       ),
       ul: ({ ...props }) => (
-        <ul className="mb-3 list-disc space-y-1 pl-6 marker:text-muted-foreground" {...domProps(props)} />
+        <ul className="mb-3 list-disc space-y-1 ps-6 marker:text-muted-foreground" {...domProps(props)} />
       ),
       ol: ({ ...props }) => (
-        <ol className="mb-3 list-decimal space-y-1 pl-6 marker:text-muted-foreground" {...domProps(props)} />
+        <ol className="mb-3 list-decimal space-y-1 ps-6 marker:text-muted-foreground" {...domProps(props)} />
       ),
-      li: ({ ...props }) => <li className="pl-1 leading-7" {...domProps(props)} />,
+      li: ({ ...props }) => <li className="ps-1 leading-7" {...domProps(props)} />,
       // An answer never loads a picture, because its address can come from anywhere. Its words stay.
       img: ({ alt }) => <>{alt}</>,
       a: ({ href, children, ...props }) => {
@@ -368,8 +382,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
             : Array.isArray(children)
               ? children.map((child) => (typeof child === 'string' ? child : '')).join('')
               : '';
-        const isPhone =
-          href?.startsWith('tel:') || /^\(?201\)?[-.\s]?684[-.\s]?\d{4}$/.test(textContent.trim());
+        const isPhone = href?.startsWith('tel:') || ONLY_PHONE.test(textContent.trim());
 
         if (isPhone) {
           const telHref = href?.startsWith('tel:')
@@ -378,7 +391,9 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
           return (
             <a
               href={telHref}
-              className="inline cursor-pointer font-medium text-rose-400 underline decoration-1 decoration-rose-500/40 underline-offset-4 transition-colors hover:text-rose-300 hover:decoration-rose-300 active:opacity-70"
+              // In an Arabic sentence "(201) 684-7570" turned into "7570-684 (201)" (12-24).
+              dir="ltr"
+              className="cursor-pointer whitespace-nowrap font-medium text-rose-400 underline decoration-1 decoration-rose-500/40 underline-offset-4 transition-colors hover:text-rose-300 hover:decoration-rose-300 active:opacity-70"
               title={`Call ${textContent}`}
               {...domProps(props)}
             >
@@ -434,7 +449,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
       ),
       blockquote: ({ ...props }) => (
         <blockquote
-          className="my-4 border-l-2 border-rose-400/50 pl-4 text-muted-foreground"
+          className="my-4 border-s-2 border-rose-400/50 ps-4 text-muted-foreground"
           {...domProps(props)}
         />
       ),
@@ -447,7 +462,7 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
       thead: ({ ...props }) => <thead className="bg-muted/50" {...domProps(props)} />,
       th: ({ ...props }) => (
         <th
-          className="border border-border/50 px-2.5 py-2 text-left font-bold [overflow-wrap:normal] sm:px-4"
+          className="border border-border/50 px-2.5 py-2 text-start font-bold [overflow-wrap:normal] sm:px-4"
           {...domProps(props)}
         />
       ),
@@ -460,7 +475,11 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
   );
 
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={[rehypeLanguage]}
+      components={components}
+    >
       {linkSmartChips(content)}
     </ReactMarkdown>
   );
@@ -774,18 +793,6 @@ export default function Home() {
     );
   }, []);
 
-  // Home-screen shortcuts in manifest.json open a panel directly. They used to
-  // point at /?q=dining, which nothing read, so they just opened the home page.
-  useEffect(() => {
-    const panel = new URLSearchParams(window.location.search).get('open');
-    if (!panel) return;
-    const openers: Record<string, () => void> = {
-      safety: () => setIsSafetyModalOpen(true),
-    };
-    openers[panel]?.();
-    window.history.replaceState(null, '', window.location.pathname);
-  }, []);
-
   const handleCloseWelcome = useCallback(() => {
     setIsWelcomeModalOpen(false);
     setShouldOpenWelcomeOnLoad(false);
@@ -837,6 +844,11 @@ export default function Home() {
   const lastQuestionRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState('');
+  // What a student types before the program has loaded stands only in the box.
+  // The next change on the page emptied it, and Send stayed off (12-23).
+  useEffect(() => {
+    setInput(chatInputRef.current?.value ?? '');
+  }, []);
   const activeRequestRef = useRef<ActiveChatRequest | null>(null);
   // The checked answer and its metadata, held while its text reveals, so Stop
   // can settle it whole instead of keeping a bare fragment (09-29).
@@ -872,6 +884,7 @@ export default function Home() {
     // The emergency steps have been read out already. Only the rest is new.
     const answer = newestAnswerRef.current?.innerText ?? '';
     const steps = alarmedStepsRef.current;
+    readOut.lang = newestAnswerRef.current?.querySelector<HTMLElement>('[lang]')?.lang ?? 'en';
     readOut.textContent = withPauses(answer.startsWith(steps) ? answer.slice(steps.length) : answer);
     const timer = window.setTimeout(() => {
       alarm.textContent = readOut.textContent = '';
@@ -1068,10 +1081,11 @@ export default function Home() {
     const isCurrent = () =>
       !controller.signal.aborted && activeRequestRef.current?.controller === controller;
     const early: { safety?: ChatSafety } = {};
+    let hasReply = false;
 
     try {
       const chatRequest = buildChatRequest(historyMessages, userMessage);
-      const upstreamResponse = await fetch('/api/chat', {
+      const question = fetch('/api/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1081,8 +1095,10 @@ export default function Home() {
         body: JSON.stringify(chatRequest),
         signal: controller.signal,
       });
+      const upstreamResponse = await within(FIRST_SIGN_SECONDS, question, controller.signal);
+      hasReply = true;
 
-      const response = await readChatStream(
+      const answer = readChatStream(
         upstreamResponse,
         (label, detail, draft) => {
           if (isCurrent()) {
@@ -1098,6 +1114,7 @@ export default function Home() {
           },
         }
       );
+      const response = await within(ANSWER_SECONDS, answer, controller.signal);
       if (!response.ok) {
         throw await chatFailureFromResponse(response);
       }
@@ -1168,6 +1185,11 @@ export default function Home() {
         requestAnimationFrame(() => triggerHaptic('nudge', 1));
       }
     } catch (error: unknown) {
+      if (!hasReply) {
+        // Vercel's robot check loads its script only once. When that failed, every later question
+        // waited for it without end (12-23). This event makes it start again.
+        window.dispatchEvent(new Event('online'));
+      }
       if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
         setMessages((prev) =>
           prev.flatMap((msg) => {
@@ -1178,14 +1200,16 @@ export default function Home() {
       } else {
         console.error('Chat error:', error);
         triggerHaptic('error');
+        // A question that was given up must not leave after all.
+        controller.abort();
         const requestFailure =
           error instanceof ChatRequestFailure
             ? error
             : new ChatRequestFailure(
-                error instanceof ChatStreamError
-                  ? error.message
-                  : error instanceof TypeError
+                !hasReply || error instanceof TypeError
                   ? 'We couldn’t reach RockyGPT. Check your connection and try again.'
+                  : error instanceof ChatStreamError
+                  ? error.message
                   : 'Something went wrong while getting an answer. Please try again.'
               );
         const errorIdentity = createLocalMessageIdentity();
@@ -1256,9 +1280,9 @@ export default function Home() {
     void sendMessage(failedMessage.retryContent, retryHistory);
   };
 
-  const handleCopyContent = async (content: string) => {
+  const handleCopyAnswer = async (id: string) => {
     try {
-      await navigator.clipboard.writeText(content);
+      await navigator.clipboard.writeText(answerText(document.getElementById(`answer-${id}`)!));
       triggerHaptic('success');
     } catch (error) {
       console.error('Clipboard error:', error);
@@ -1350,16 +1374,18 @@ export default function Home() {
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip font-sans">
-      <header ref={headerRef} className={`sticky top-0 z-50 bg-background ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
+      <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
         <div className="container flex h-14 max-w-2xl mx-auto items-center justify-between px-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-white">
+          {/* With big letters set in the browser, the name gets shorter, not the row of buttons:
+              Safety was pushed off the screen (12-24). */}
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black text-white">
               <Bot className="h-5 w-5" />
             </div>
-            <h1 className="text-lg font-semibold tracking-tight">RockyGPT</h1>
+            <h1 className="truncate pr-0.5 text-lg font-semibold tracking-tight">RockyGPT</h1>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {messages.length > 0 && (
               <button
                 type="button"
@@ -1430,7 +1456,7 @@ export default function Home() {
                     className={`flex items-center gap-3 text-left hover:opacity-70 transition-opacity ${isSplashDismissed ? 'animate-hero-prompt' : 'opacity-0'}`}
                     style={{ animationDelay: `${120 + index * 50}ms` }}
                   >
-                    <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
+                    <span className={`w-2.5 h-2.5 shrink-0 rounded-full ${color}`} />
                     <span className="text-foreground">{q}</span>
                   </button>
                 ))}
@@ -1486,7 +1512,11 @@ export default function Home() {
                 {m.role === 'user' ? (
                   <div className="max-w-[80%]">
                     <h2 className="sr-only">You said</h2>
-                    <div className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[15px] whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <div
+                      dir={textDirection(m.content)}
+                      lang={languageOf(m.content)}
+                      className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[0.9375rem] whitespace-pre-wrap [overflow-wrap:anywhere]"
+                    >
                       {m.content}
                     </div>
                   </div>
@@ -1556,10 +1586,20 @@ export default function Home() {
                       </div>
                     ) : (
                       <div className="space-y-4">
+                        {/*
+                          A browser that translates the page puts its own text in place of ours.
+                          From a growing answer it took half sentences, and "borrow a laptop"
+                          became "borrow a lap" in Korean (12-24). So it gets the answer once,
+                          as a new block, when all of it is there.
+                        */}
                         <div
+                          key={m.isTyping ? 'growing' : 'whole'}
+                          id={`answer-${m.id}`}
+                          translate={m.isTyping ? 'no' : undefined}
                           ref={index === messages.length - 1 ? newestAnswerRef : undefined}
                           aria-busy={m.isTyping || undefined}
-                          className={`text-[15px] leading-7 text-foreground prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere] ${
+                          dir={textDirection(m.content)}
+                          className={`text-[0.9375rem] leading-7 text-foreground prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere] ${
                             m.isTyping ? 'rocky-answer-typing' : ''
                           }`}
                         >
@@ -1577,7 +1617,7 @@ export default function Home() {
                               type="button"
                               aria-label="Copy answer"
                               data-no-haptic="true"
-                              onClick={() => handleCopyContent(m.content)}
+                              onClick={() => handleCopyAnswer(m.id)}
                               className="inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/5 hover:text-foreground"
                             >
                               <Copy className="h-4 w-4" />
@@ -1606,7 +1646,8 @@ export default function Home() {
                                   key={question}
                                   type="button"
                                   onClick={() => handleSuggestionClick(question)}
-                                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-border/70 bg-background px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:border-[#f4a8b5]/60 hover:bg-muted hover:text-foreground"
+                                  dir={textDirection(question)}
+                                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-border/70 bg-background px-3 py-2 text-start text-sm text-muted-foreground transition-colors hover:border-[#f4a8b5]/60 hover:bg-muted hover:text-foreground"
                                 >
                                   <Sparkles aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                                   <span className="min-w-0">{question}</span>
@@ -1639,6 +1680,7 @@ export default function Home() {
                   >
                     <div
                       ref={safetyNoticeRef}
+                      dir={textDirection(safetyNotice.answer)}
                       className="prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere]"
                     >
                       <AnswerMarkdown content={safetyNotice.answer} />
@@ -1664,7 +1706,10 @@ export default function Home() {
                     {draftPreview && (
                       <div className="mt-3 text-zinc-500 dark:text-zinc-400">
                         <div className="mb-1 text-xs font-medium">Draft · not verified</div>
-                        <div className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
+                        <div
+                          dir={textDirection(draftPreview)}
+                          className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]"
+                        >
                           {draftPreview}
                         </div>
                       </div>
@@ -1805,7 +1850,7 @@ export default function Home() {
       {/* Input Area */}
       <section
         aria-label="Ask a question"
-        className={`fixed inset-x-0 bottom-0 z-[70] bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
+        className={`fixed inset-x-0 bottom-0 z-[70] print:hidden bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
       >
         <div className="mx-auto flex max-w-2xl min-w-0 items-center gap-2 sm:gap-3">
           <button
@@ -1832,6 +1877,10 @@ export default function Home() {
                 id="chat-input"
                 ref={chatInputRef}
                 name="message"
+                // Chrome kept every question and offered it to the next person at the same
+                // computer, although the privacy page says that a chat ends with its tab (12-24).
+                autoComplete="off"
+                dir="auto"
                 className="min-w-0 flex-1 bg-transparent px-3 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground sm:px-5"
                 placeholder="Ask RockyGPT"
                 value={input}

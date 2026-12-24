@@ -4,32 +4,29 @@ const port = Number(process.env.PLAYWRIGHT_PORT || 3000);
 const mockBrainPort = Number(process.env.PLAYWRIGHT_BRAIN_PORT || port + 1_000);
 const localBaseUrl = `http://localhost:${port}`;
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || localBaseUrl;
+const env = {
+  MOCK_BRAIN_PORT: String(mockBrainPort),
+  NEXT_TELEMETRY_DISABLED: '1',
+  // The names of the page's files end as they do on Vercel: ?dpl=...
+  NEXT_DEPLOYMENT_ID: 'dpl_test',
+  BRAIN_URL: `http://127.0.0.1:${mockBrainPort}`,
+  ABUSE_HASH_KEY: 'playwright-only-abuse-hash-key-00000001',
+  SERVICE_TOKEN: 'playwright-server-only-staging-token',
+};
 const localWebServers = [
   {
     command: 'node e2e/support/mock-brain.mjs',
     url: `http://127.0.0.1:${mockBrainPort}/readiness`,
     reuseExistingServer: Boolean(process.env.PLAYWRIGHT_REUSE_SERVER),
     timeout: 120_000,
-    env: {
-      MOCK_BRAIN_PORT: String(mockBrainPort),
-      NEXT_TELEMETRY_DISABLED: '1',
-      BRAIN_URL: `http://127.0.0.1:${mockBrainPort}`,
-      ABUSE_HASH_KEY: 'playwright-only-abuse-hash-key-00000001',
-      SERVICE_TOKEN: 'playwright-server-only-staging-token',
-    },
+    env,
   },
   {
     command: `node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port ${port}`,
     url: localBaseUrl,
     reuseExistingServer: Boolean(process.env.PLAYWRIGHT_REUSE_SERVER),
     timeout: 120_000,
-    env: {
-      MOCK_BRAIN_PORT: String(mockBrainPort),
-      NEXT_TELEMETRY_DISABLED: '1',
-      BRAIN_URL: `http://127.0.0.1:${mockBrainPort}`,
-      ABUSE_HASH_KEY: 'playwright-only-abuse-hash-key-00000001',
-      SERVICE_TOKEN: 'playwright-server-only-staging-token',
-    },
+    env,
   },
 ];
 
@@ -63,6 +60,12 @@ export default defineConfig({
     {
       name: 'mobile-chromium',
       use: { ...devices['iPhone 13'], browserName: 'chromium' },
+    },
+    // Every browser on an iPhone is Safari inside, so this is the nearest thing
+    // to an iPhone that a test machine can run.
+    {
+      name: 'iphone-webkit',
+      use: { ...devices['iPhone 13'] },
     },
   ],
 });

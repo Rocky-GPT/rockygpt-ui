@@ -64,9 +64,9 @@ export function PrintModal({ isOpen, onClose }: ModalProps) {
         aria-label="Campus printing locations"
         tabIndex={-1}
         className={MODAL_PANEL}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-background">
+        <div className="flex items-center justify-between px-6 py-4 tiny:px-3 tiny:py-2 border-b border-border bg-background">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-primary/10 rounded-xl">
+            <div className="p-2.5 bg-primary/10 rounded-xl tiny:hidden">
               <Printer className="w-5 h-5 text-primary" />
             </div>
             <div>
@@ -84,7 +84,7 @@ export function PrintModal({ isOpen, onClose }: ModalProps) {
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-6 space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-6 tiny:p-3 space-y-6">
           <section className="space-y-3">
             <p className="text-sm text-muted-foreground">
               Upload your file at{' '}
