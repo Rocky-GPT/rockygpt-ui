@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.7',
+    released: '2026-12-23',
+    summary:
+      'If your connection drops for a moment, "Try again" now brings your answer. It used to wait without end. You can tap every phone number in an answer to call it, help lines too, and no number is cut into two lines. Answers are unchanged.',
+  },
+  {
     version: 'v4.1.6',
     released: '2026-12-23',
     summary:
