@@ -46,3 +46,90 @@ test('a question typed before the program has loaded is kept', async ({ page }) 
   await expect(send).toBeEnabled();
   await expect(box).toHaveValue('when is the gym open');
 });
+
+/** A weak network: some of the page's files do not arrive. */
+async function loseFiles(
+  page: Page,
+  isLost: (file: { name: string; askedBefore: number; seconds: number }) => boolean,
+) {
+  const asked = new Map<string, number>();
+  const start = Date.now();
+  await page.route(/\/_next\/.*\.(js|css)/, async (route) => {
+    const name = route.request().url();
+    const askedBefore = asked.get(name) ?? 0;
+    asked.set(name, askedBefore + 1);
+    if (isLost({ name, askedBefore, seconds: (Date.now() - start) / 1000 })) {
+      await route.abort('connectionfailed');
+    } else {
+      await route.continue();
+    }
+  });
+}
+
+async function expectStarted(page: Page) {
+  await page.waitForFunction(
+    () => document.readyState === 'complete' && document.querySelector('form') && !document.getElementById('splash'),
+    undefined,
+    { timeout: 15_000 },
+  );
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('when is the gym open');
+  await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled();
+  await expect(page.locator('body')).toHaveCSS('margin', '0px');
+}
+
+// One lost file left the logo on the screen without end.
+test('the page starts when its first script is lost', async ({ page }) => {
+  // Safari remembers that this script failed, also after the page has loaded again.
+  let first = '';
+  await loseFiles(page, ({ name, askedBefore }) => {
+    if (name.includes('.js')) first ||= name;
+    return name === first && askedBefore === 0;
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expectStarted(page);
+});
+
+test('the page starts when every file is lost once', async ({ page }) => {
+  await loseFiles(page, ({ askedBefore }) => askedBefore === 0);
+  await page.goto('/', { waitUntil: 'commit' });
+  await expectStarted(page);
+});
+
+test('the page starts when the network is back after some seconds', async ({ page }) => {
+  // The style sheet comes last. It needs no new page, but the scripts do.
+  await loseFiles(page, ({ name, seconds }) => seconds < (name.includes('.css') ? 3 : 1));
+  await page.goto('/', { waitUntil: 'commit' });
+  await expectStarted(page);
+});
+
+test('an old page loads again when the server no longer has its files', async ({ page }) => {
+  let pages = 0;
+  await page.route('/', (route) => {
+    pages += 1;
+    return route.continue();
+  });
+  await page.route(/\/_next\/.*\.js/, (route) =>
+    pages < 2 ? route.fulfill({ status: 404, body: 'Not found' }) : route.continue());
+  await page.goto('/', { waitUntil: 'commit' });
+  await expectStarted(page);
+  expect(pages).toBe(2);
+});
+
+test('a lost file never takes away what somebody is typing', async ({ page }) => {
+  await page.goto('/');
+  await expectStarted(page);
+  let hasLoadedAgain = false;
+  page.on('framenavigated', () => {
+    hasLoadedAgain = true;
+  });
+  await page.evaluate(() => document.querySelector('script[src*="/_next/"]')!.dispatchEvent(new Event('error')));
+  await page.waitForTimeout(1_000);
+  expect(hasLoadedAgain).toBe(false);
+  await expect(page.getByRole('textbox', { name: 'Message RockyGPT' })).toHaveValue('when is the gym open');
+});
+
+test('the browser does not remember questions for the next person', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  await expect(box).toHaveAttribute('autocomplete', 'off');
+});

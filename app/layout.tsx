@@ -68,6 +68,40 @@ export const viewport = {
 } satisfies Viewport;
 
 /**
+ * When the network drops for a moment while the page loads, a file of its program is missing.
+ * Then nothing works, and the logo stayed on the screen without end (12-24). So the page asks for
+ * every lost file until all have come. A style sheet is put in then. A script needs the whole page
+ * again, at most every ten seconds, and never when the chat has already started.
+ *
+ * It asks for the file first because Safari remembers that the first script failed. Without that
+ * the same page fails again in Safari, however often it loads.
+ */
+const ASK_AGAIN = `{
+  let missing = 0;
+  let needsPage = false;
+  const loadAgain = () => {
+    if (document.querySelector('form') && !document.getElementById('splash')) return;
+    sessionStorage.setItem('rockygpt_loaded_again', Date.now());
+    location.reload();
+  };
+  addEventListener('error', ({ target }) => {
+    if (!target.matches?.('script[src*="/_next/"], link[rel="stylesheet"]')) return;
+    if (document.readyState === 'complete' && !document.getElementById('splash')) return;
+    missing += 1;
+    const address = target.src || target.href;
+    const ask = () => fetch(address, { cache: 'reload' }).then(({ ok }) => {
+      missing -= 1;
+      if (ok && target.rel && !address.endsWith('?again')) target.href = address + '?again';
+      else needsPage = true;
+      if (missing || !needsPage) return;
+      const last = Number(sessionStorage.getItem('rockygpt_loaded_again'));
+      setTimeout(loadAgain, Math.max(0, last + 10000 - Date.now()));
+    }, () => setTimeout(ask, 1000));
+    ask();
+  }, true);
+}`;
+
+/**
  * Root document layout with app metadata, theme support, and global styles.
  */
 export default function RootLayout({
@@ -77,6 +111,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: ASK_AGAIN }} />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

@@ -67,6 +67,7 @@ export function PageLoadingScreen({ onFadeStart }: PageLoadingScreenProps) {
 
   return (
     <div
+      id="splash"
       aria-hidden="true"
       className={`fixed inset-0 z-[999] flex flex-col items-center justify-center bg-[#09090b] transition-all duration-350 ease-out ${
         isFadingOut ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
