@@ -89,6 +89,18 @@ test('the page starts when its first script is lost', async ({ page }) => {
   await expectStarted(page);
 });
 
+test('the page starts when a script is lost while the style sheet is still coming', async ({ page, request }) => {
+  // A plain script in the page waits for the style sheet. It would begin to watch too late.
+  const lost = (await (await request.get('/')).text()).match(/<script src="([^"]+)" async/)![1];
+  await loseFiles(page, ({ name, askedBefore }) => name.endsWith(lost) && askedBefore === 0);
+  await page.route(/\/_next\/.*\.css/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expectStarted(page);
+});
+
 test('the page starts when every file is lost once', async ({ page }) => {
   await loseFiles(page, ({ askedBefore }) => askedBefore === 0);
   await page.goto('/', { waitUntil: 'commit' });
