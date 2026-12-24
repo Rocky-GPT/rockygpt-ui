@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.4',
+    released: '2026-12-23',
+    summary:
+      'The page opens faster. On a slow phone the logo is there after 1 second instead of 2, and you can type 1 second earlier. When you come back from this page, the chat is there right away. Nothing looks different, and answers are unchanged.',
+  },
+  {
     version: 'v4.1.3',
     released: '2026-12-23',
     summary:
