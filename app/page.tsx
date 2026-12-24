@@ -26,6 +26,7 @@ import { useAccessibleDialog } from '@/components/useAccessibleDialog';
 import { buildChatRequest } from '@/lib/chat-conversation';
 import { answerText } from '@/lib/answer-text';
 import { textDirection } from '@/lib/text-direction';
+import { languageOf, rehypeLanguage } from '@/lib/text-language';
 
 interface ChatMessage {
   id: string;
@@ -474,7 +475,11 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
   );
 
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={[rehypeLanguage]}
+      components={components}
+    >
       {linkSmartChips(content)}
     </ReactMarkdown>
   );
@@ -891,6 +896,7 @@ export default function Home() {
     // The emergency steps have been read out already. Only the rest is new.
     const answer = newestAnswerRef.current?.innerText ?? '';
     const steps = alarmedStepsRef.current;
+    readOut.lang = newestAnswerRef.current?.querySelector<HTMLElement>('[lang]')?.lang ?? 'en';
     readOut.textContent = withPauses(answer.startsWith(steps) ? answer.slice(steps.length) : answer);
     const timer = window.setTimeout(() => {
       alarm.textContent = readOut.textContent = '';
@@ -1520,6 +1526,7 @@ export default function Home() {
                     <h2 className="sr-only">You said</h2>
                     <div
                       dir={textDirection(m.content)}
+                      lang={languageOf(m.content)}
                       className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[0.9375rem] whitespace-pre-wrap [overflow-wrap:anywhere]"
                     >
                       {m.content}
