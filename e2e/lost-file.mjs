@@ -22,7 +22,7 @@ async function visit(name, isLost, how) {
         return;
       }
     }
-    const up = http.request({ host: '127.0.0.1', port: target, path: req.url, method: req.method, headers: { ...req.headers, host: `localhost:${target}`, connection: 'close' } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    const up = http.request({ host: '127.0.0.1', port: target, path: req.url, method: req.method, headers: { ...req.headers, host: `localhost:${target}`, connection: 'close' } }, (r) => { const h = { ...r.headers }; if (h['content-security-policy']) h['content-security-policy'] = h['content-security-policy'].replace(/;?\s*upgrade-insecure-requests/, ''); delete h['strict-transport-security']; res.writeHead(r.statusCode, h); r.pipe(res); });
     up.on('error', () => res.destroy()); req.pipe(up);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -31,22 +31,24 @@ async function visit(name, isLost, how) {
   await page.addInitScript(watch);
   if (how === 'tool') await page.route('**/_next/**', (route) => { const url = route.request().url(); if (/\.(js|css)/.test(url)) { count += 1; if (isLost(url, count, lost)) { lost += 1; note(`tool: lost ${url.split('/').pop().slice(0, 30)}`); return route.abort('connectionfailed'); } } return route.continue(); });
   page.on('framenavigated', () => note('page opened'));
+  page.on('request', (r) => r.isNavigationRequest() && note('page asked'));
+  page.on('requestfailed', (r) => note(`failed ${r.url().split('/').pop().slice(0, 40)} ${r.failure()?.errorText}`));
   page.on('pageerror', (e) => note('error ' + String(e).slice(0, 120)));
-  page.on('console', (m) => { if (/^(ERROR EVENT|PAGEHIDE|DOM READY|LOAD)/.test(m.text())) note(m.text()); });
-  await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'commit' }).catch((e) => note('goto: ' + String(e).split('\n')[0]));
+  page.on('console', (m) => { if (/^(ERROR EVENT|PAGEHIDE|DOM READY|LOAD)/.test(m.text()) || m.type() === 'error') note(`${m.type()} ${m.text().slice(0, 150)}`); });
+  await page.goto(how === 'tool' ? `http://localhost:${target}/` : `http://127.0.0.1:${server.address().port}/`, { waitUntil: 'commit' }).catch((e) => note('goto: ' + String(e).split('\n')[0]));
   const alive = () => page.evaluate(() => { const box = document.querySelector('form input, form textarea'); return document.readyState !== 'loading' && !document.getElementById('splash') && Boolean(box) && Object.keys(box).some((k) => k.startsWith('__react')); }).catch(() => false);
   let works = 0;
-  for (let i = 0; i < 50 && !works; i += 1) { await page.waitForTimeout(200); if (await alive()) works = Date.now() - began; }
+  for (let i = 0; i < 30 && !works; i += 1) { await page.waitForTimeout(200); if (await alive()) works = Date.now() - began; }
   const state = await page.evaluate(() => ({ came: performance.getEntriesByType('navigation')[0]?.type, again: sessionStorage.getItem('rockygpt_loaded_again'), ready: document.readyState, splash: Boolean(document.getElementById('splash')) })).catch((e) => String(e));
   console.log(`LOOK ${label} ${engine} ${name} (${how}): ${works ? `works after ${works} ms` : 'STUCK'}; lost ${lost} of ${count}; ${JSON.stringify(state)}`);
-  if (!works || name === 'first file') console.log(`   LOOK ${log.slice(0, 22).join('\n   LOOK ')}`);
+  if (!works || name === 'first file') console.log(`   LOOK ${log.slice(0, 45).join('\n   LOOK ')}`);
   await context.close(); server.closeAllConnections(); server.close();
 }
-for (const how of ['ends', 'cut', 'tool']) {
+for (const how of label === 'dev' ? ['tool', 'tool'] : ['ends', 'cut', 'tool']) {
   await visit('first file', (url, n) => n === 1, how);
   await visit('first program file', (url, n, lost) => /\.js/.test(url) && lost === 0, how);
   await visit('last program file', (url, n, lost) => /page|main-app/.test(url) && lost === 0, how);
   await visit('style sheet', (url, n, lost) => /\.css/.test(url) && lost === 0, how);
 }
-await visit('nothing lost', () => false, 'ends');
+await visit('nothing lost', () => false, label === 'dev' ? 'tool' : 'ends');
 await browser.close();
