@@ -68,6 +68,20 @@ export const viewport = {
 } satisfies Viewport;
 
 /**
+ * When the network drops for a moment while the page loads, a file of its program is missing.
+ * Then nothing works, and the logo stayed on the screen without end (12-24). So the page loads
+ * again, at most every ten seconds, and only before the chat has started.
+ */
+const LOAD_AGAIN = `
+addEventListener('error', ({ target }) => {
+  if (!target.matches?.('script[src*="/_next/"], link[rel="stylesheet"]')) return;
+  if (document.readyState !== 'loading' && !document.getElementById('splash')) return;
+  if (Date.now() - Number(sessionStorage.getItem('rockygpt_loaded_again')) < 10000) return;
+  sessionStorage.setItem('rockygpt_loaded_again', Date.now());
+  location.reload();
+}, true);`;
+
+/**
  * Root document layout with app metadata, theme support, and global styles.
  */
 export default function RootLayout({
@@ -77,6 +91,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LOAD_AGAIN }} />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

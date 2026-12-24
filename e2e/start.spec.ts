@@ -46,3 +46,23 @@ test('a question typed before the program has loaded is kept', async ({ page }) 
   await expect(send).toBeEnabled();
   await expect(box).toHaveValue('when is the gym open');
 });
+
+test('when a file of the program does not arrive, the page loads again by itself', async ({ page }) => {
+  // One lost file left the logo on the screen without end.
+  let isLost = false;
+  await page.route('**/_next/**/*.js*', async (route) => {
+    if (isLost) return route.continue();
+    isLost = true;
+    await route.abort('connectionfailed');
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('when is the gym open');
+  await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled();
+  await expect(lineUnderLogo(page)).toHaveCount(0);
+});
+
+test('the browser does not remember questions for the next person', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  await expect(box).toHaveAttribute('autocomplete', 'off');
+});

@@ -1866,6 +1866,9 @@ export default function Home() {
                 id="chat-input"
                 ref={chatInputRef}
                 name="message"
+                // Chrome kept every question and offered it to the next person at the same
+                // computer, although the privacy page says that a chat ends with its tab (12-24).
+                autoComplete="off"
                 className="min-w-0 flex-1 bg-transparent px-3 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground sm:px-5"
                 placeholder="Ask RockyGPT"
                 value={input}
