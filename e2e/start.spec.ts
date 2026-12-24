@@ -19,3 +19,30 @@ test('the logo makes room for the chat', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Message RockyGPT' })).toBeVisible();
   await expect(lineUnderLogo(page)).toHaveCount(0);
 });
+
+test('search engines stay out until the college has said yes', async ({ request }) => {
+  for (const address of ['/', '/about', '/privacy']) {
+    const page = await (await request.get(address)).text();
+    expect(page, address).toContain('<meta name="robots" content="noindex, nofollow"/>');
+  }
+});
+
+test('a question typed before the program has loaded is kept', async ({ page }) => {
+  let load = () => {};
+  const loading = new Promise<void>((resolve) => {
+    load = resolve;
+  });
+  await page.route('**/*.js*', async (route) => {
+    await loading;
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  const box = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  await box.fill('when is the gym open');
+  const send = page.getByRole('button', { name: 'Send message', exact: true });
+  await expect(send).toBeDisabled();
+
+  load();
+  await expect(send).toBeEnabled();
+  await expect(box).toHaveValue('when is the gym open');
+});

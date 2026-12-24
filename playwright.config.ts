@@ -64,5 +64,11 @@ export default defineConfig({
       name: 'mobile-chromium',
       use: { ...devices['iPhone 13'], browserName: 'chromium' },
     },
+    // Every browser on an iPhone is Safari inside, so this is the nearest thing
+    // to an iPhone that a test machine can run.
+    {
+      name: 'iphone-webkit',
+      use: { ...devices['iPhone 13'] },
+    },
   ],
 });

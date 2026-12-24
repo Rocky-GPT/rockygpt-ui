@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.6',
+    released: '2026-12-23',
+    summary:
+      'A question you type while the page is still loading is no longer lost. The site now asks search engines not to list it. Nothing looks different, and answers are unchanged.',
+  },
+  {
     version: 'v4.1.5',
     released: '2026-12-23',
     summary:
