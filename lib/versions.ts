@@ -1,6 +1,6 @@
 /**
  * @module versions
- * RockyGPT's production releases, shown under "Versions" on the About page.
+ * The app's production releases, shown under "Versions" on the About page.
  *
  * Newest first: the first entry is the one labelled Latest. A release adds one
  * entry at the top. `released` is when the release was merged into main, as a
@@ -16,6 +16,18 @@ export interface Version {
 }
 
 export const versions: Version[] = [
+  {
+    version: 'v4.1.13',
+    released: '2026-12-24',
+    summary:
+      'When you copy an answer, a check mark and the word "Copied" show that it worked. A phone turned sideways leaves more room for the answer. If the page takes long to start, it says what may be wrong and whom to call in danger. If the robot check takes you for a program, the message says what to do. And the site uses its whole name, RockyGPT, everywhere. Answers are unchanged.',
+  },
+  {
+    version: 'v4.1.12',
+    released: '2026-12-24',
+    summary:
+      'The privacy page says two more things now: if you type a Social Security number, a card number or your R number, the app takes it out before your question leaves your device, and what you type stays yours. And 330 old pictures that no page used are gone. Answers are unchanged.',
+  },
   {
     version: 'v4.1.11',
     released: '2026-12-24',

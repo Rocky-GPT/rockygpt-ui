@@ -1,12 +1,14 @@
 /**
  * @module cant-read
- * What RockyGPT can't read, shown under "What Rocky can't read" on the About page.
+ * What the app can't read, shown on the About page.
  *
  * Copied by hand from rockygpt-data `src/reference/blocked-sources.json`, the reviewed list.
  * The nightly data run also writes every page a site's robots.txt turned away
  * (`data/review/blocked-pages.md`); when that shows something new, add it here and in the
  * reviewed list. A source leaves this list only when the site itself allows it.
  */
+
+import { APP_NAME } from './app-name.ts';
 
 export type CantReadWhy = 'robots' | 'sign-in';
 
@@ -30,7 +32,7 @@ export const cantRead: CantReadSource[] = [
     why: 'robots',
     label: 'Not known:',
     effect:
-      'open seats, meeting times, rooms, and who teaches a section. Rocky sends you to class search.',
+      `open seats, meeting times, rooms, and who teaches a section. ${APP_NAME} sends you to class search.`,
   },
   {
     title: 'Your own records',
@@ -38,7 +40,7 @@ export const cantRead: CantReadSource[] = [
     why: 'sign-in',
     label: 'Not known:',
     effect:
-      'your grades, schedule, bill, or financial aid status. Rocky tells you which office or page has it.',
+      `your grades, schedule, bill, or financial aid status. ${APP_NAME} tells you which office or page has it.`,
   },
   {
     title: 'Sign-in-only Archway events',
@@ -79,7 +81,7 @@ export const cantReadDining: CantReadSource = {
   why: 'robots',
   label: 'Not known:',
   effect:
-    "today's menu, allergens, and when a dining place is open. Rocky links to the dining site.",
+    `today's menu, allergens, and when a dining place is open. ${APP_NAME} links to the dining site.`,
 };
 
 /** The exact robots.txt rules behind the list, for the fold-away table. */

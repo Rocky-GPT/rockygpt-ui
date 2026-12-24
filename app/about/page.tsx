@@ -12,6 +12,7 @@ import {
   Users,
   Utensils,
 } from 'lucide-react';
+import { APP_NAME } from '@/lib/app-name';
 import { cantRead, cantReadCheckedAt, cantReadDining, robotRules, whyLabel } from '@/lib/cant-read';
 import { diningIsHidden } from '@/lib/dining-filter';
 import { brainAddress } from '@/lib/services';
@@ -20,16 +21,16 @@ import { formatVersionReleased, versions } from '@/lib/versions';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'About | RockyGPT',
+  title: `About | ${APP_NAME}`,
   description:
-    'The story behind RockyGPT — from a 2023 SGA campaign promise to a campus assistant for Ramapo College.',
+    `The story behind ${APP_NAME} — from a 2023 SGA campaign promise to a campus assistant for Ramapo College.`,
 };
 
 const timeline = [
   {
     year: '2023',
     title: 'A campaign promise',
-    body: 'RockyGPT began with a promise I made during my 2023 SGA election campaign to improve Rocky the Roadrunner and make campus information easier for students to access.',
+    body: `${APP_NAME} began with a promise I made during my 2023 SGA election campaign to improve Rocky the Roadrunner and make campus information easier for students to access.`,
   },
   {
     year: 'Then',
@@ -83,19 +84,19 @@ export default async function AboutPage({
             className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-[#b84a5c]"
           >
             <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-            Back to RockyGPT
+            Back to {APP_NAME}
           </Link>
         )}
 
         <header className={openedInNewTab ? '' : 'mt-8'}>
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e18b99]">
-            About RockyGPT
+            About {APP_NAME}
           </p>
           <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
             Everything Ramapo, one conversation away
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-            RockyGPT is an AI guide to Ramapo College. Ask about dining, shuttles, campus locations,
+            {APP_NAME} is an AI guide to Ramapo College. Ask about dining, shuttles, campus locations,
             faculty, clubs, events and deadlines without digging through different campus websites
             and PDFs.
           </p>
@@ -106,7 +107,7 @@ export default async function AboutPage({
           className="mt-12"
         >
           <h2 id="story" className="text-2xl font-semibold tracking-tight">
-            The story behind RockyGPT
+            The story behind {APP_NAME}
           </h2>
           <ol className="mt-6 space-y-0">
             {timeline.map((entry, index) => (
@@ -162,19 +163,19 @@ export default async function AboutPage({
             How it works
           </h2>
           <p className="leading-7 text-muted-foreground">
-            RockyGPT answers from official campus information that is collected and refreshed on a
+            {APP_NAME} answers from official campus information that is collected and refreshed on a
             schedule — {diningHidden ? '' : 'dining menus, '}shuttle timetables, the building and room directory, faculty
             listings, the academic calendar and the student organization directory. Answers cite
-            what they were drawn from, so you can check the source rather than take Rocky at its
+            what they were drawn from, so you can check the source rather than take {APP_NAME} at its
             word.
           </p>
           <p className="leading-7 text-muted-foreground">
-            It is free to use and needs no account. RockyGPT has no access to your student account,
+            It is free to use and needs no account. {APP_NAME} has no access to your student account,
             grades, schedule or financial-aid record — for anything binding, confirm with the
             office that owns it.
           </p>
           <p className="rounded-2xl border border-border bg-muted/35 p-5 text-sm leading-6 text-muted-foreground">
-            RockyGPT is an independent project built by a Ramapo graduate. It is not an official
+            {APP_NAME} is an independent project built by a Ramapo graduate. It is not an official
             Ramapo College service, it is not affiliated with or endorsed by the College, and no
             College office administers it.
           </p>
@@ -183,14 +184,14 @@ export default async function AboutPage({
         <section aria-labelledby="cant-read" className="mt-12">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e18b99]">Limits</p>
           <h2 id="cant-read" className="mt-2 text-2xl font-semibold tracking-tight">
-            What Rocky can&apos;t read
+            What {APP_NAME} can&apos;t read
           </h2>
           <p className="mt-3 leading-7 text-muted-foreground">
-            Some Ramapo pages ask robots to stay out, and some need your own sign-in. Rocky follows
-            those rules, so it can&apos;t answer from these pages. When a question needs one of them,
-            Rocky tells you where to look.
+            Some Ramapo pages ask robots to stay out, and some need your own sign-in. {APP_NAME} follows
+            those rules, so it can&apos;t answer from these pages. When a question needs one of them,{' '}
+            {APP_NAME} tells you where to look.
             {!diningHidden &&
-              " One exception while Rocky is being tested: the dining site asks robots to stay out, too, and Rocky still reads its menus and hours."}
+              ` One exception while ${APP_NAME} is being tested: the dining site asks robots to stay out, too, and ${APP_NAME} still reads its menus and hours.`}
           </p>
           <p className="mt-4 inline-flex rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
             Checked&nbsp;
@@ -262,7 +263,7 @@ export default async function AboutPage({
             </div>
           </details>
           <p className="mt-4 text-sm text-muted-foreground">
-            Something here you think Rocky should know? Use the email under &ldquo;Found something
+            Something here you think {APP_NAME} should know? Use the email under &ldquo;Found something
             wrong?&rdquo; below.
           </p>
         </section>

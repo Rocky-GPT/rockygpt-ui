@@ -1,6 +1,6 @@
 /**
  * @module app/page
- * Primary chat interface for RockyGPT.
+ * Primary chat interface.
  *
  * Manages message state and PWA install prompts, and renders the message
  * timeline with source citations and the campus actions menu.
@@ -11,7 +11,7 @@
 import { readChatStream, within, ChatStreamError, type ChatSafety } from '@/lib/chat-stream';
 import { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
+import { Bot, Check, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
 import { PrintModal } from '@/components/PrintModal';
 import { useDiningHidden } from '@/components/DiningFilter';
 import { WelcomeModal } from '@/components/WelcomeModal';
@@ -23,6 +23,7 @@ import type { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { bindGlobalTapHaptics, destroyHaptics, triggerHaptic } from '@/lib/haptics';
 import { useViewportBand } from '@/lib/visual-viewport';
+import { APP_NAME } from '@/lib/app-name';
 import { MAX_MESSAGE_LENGTH } from '@/lib/brain-api';
 import { useAccessibleDialog } from '@/components/useAccessibleDialog';
 import { buildChatRequest } from '@/lib/chat-conversation';
@@ -571,7 +572,7 @@ function chatFailureFromPayload(response: Response, payload: ChatApiResponse): C
 
   if (response.status === 504 || code === 'model_timeout') {
     return new ChatRequestFailure(
-      'RockyGPT took too long to answer.' + (canRetry ? ' Please try again.' : ''),
+      `${APP_NAME} took too long to answer.` + (canRetry ? ' Please try again.' : ''),
       requestId,
       canRetry
     );
@@ -579,7 +580,7 @@ function chatFailureFromPayload(response: Response, payload: ChatApiResponse): C
   if (code === 'invalid_model_output' || code === 'model_provider_error') {
     return new ChatRequestFailure(
       (code === 'invalid_model_output'
-        ? 'RockyGPT couldn’t produce a reliable answer.'
+        ? `${APP_NAME} couldn’t produce a reliable answer.`
         : 'The AI service couldn’t complete this request.') +
         (canRetry ? ' Please try again.' : ''),
       requestId,
@@ -598,7 +599,7 @@ function chatFailureFromPayload(response: Response, payload: ChatApiResponse): C
         : '';
     const resources = safeLinks(payload.error.resources);
     return new ChatRequestFailure(
-      (payload.error.message?.trim() || 'RockyGPT is currently unavailable.') + resetMessage,
+      (payload.error.message?.trim() || `${APP_NAME} is currently unavailable.`) + resetMessage,
       requestId,
       false,
       resources
@@ -608,7 +609,7 @@ function chatFailureFromPayload(response: Response, payload: ChatApiResponse): C
     // The Brain is at capacity. Saying "you've reached the chat limit" blamed
     // the student for everyone else's questions.
     return new ChatRequestFailure(
-      'RockyGPT is answering a lot of questions right now. Please try again in a moment.',
+      `${APP_NAME} is answering a lot of questions right now. Please try again in a moment.`,
       requestId
     );
   }
@@ -635,7 +636,7 @@ function chatFailureFromPayload(response: Response, payload: ChatApiResponse): C
     const retryable =
       typeof payload.error === 'object' ? payload.error?.retryable !== false : true;
     return new ChatRequestFailure(
-      said || 'RockyGPT is temporarily unavailable. Please try again in a few minutes.',
+      said || `${APP_NAME} is temporarily unavailable. Please try again in a few minutes.`,
       requestId,
       retryable
     );
@@ -653,8 +654,46 @@ function chatFailureFromPayload(response: Response, payload: ChatApiResponse): C
   );
 }
 
+/** Copies an answer, then shows and says for two seconds that it worked. */
+function CopyButton({ answerId }: { answerId: string }) {
+  const [isCopied, setIsCopied] = useState(false);
+  useEffect(() => {
+    if (!isCopied) return;
+    const timer = window.setTimeout(() => setIsCopied(false), 2_000);
+    return () => window.clearTimeout(timer);
+  }, [isCopied]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(answerText(document.getElementById(answerId)!));
+      triggerHaptic('success');
+      setIsCopied(true);
+    } catch (error) {
+      console.error('Clipboard error:', error);
+      triggerHaptic('error');
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Copy answer"
+        data-no-haptic="true"
+        onClick={copy}
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/5 hover:text-foreground"
+      >
+        {isCopied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+      </button>
+      <span role="status" className="-ml-2 text-xs">
+        {isCopied && 'Copied'}
+      </span>
+    </>
+  );
+}
+
 /**
- * Main RockyGPT chat page.
+ * Main chat page.
  */
 export default function Home() {
   const router = useRouter();
@@ -712,7 +751,7 @@ export default function Home() {
       } else {
         window.sessionStorage.removeItem('rockygpt_session_messages');
       }
-      // RockyGPT no longer keeps a visitor identity. Remove the value older
+      // The app no longer keeps a visitor identity. Remove the value older
       // versions persisted in the browser indefinitely.
       window.localStorage.removeItem(LEGACY_VISITOR_STORAGE_KEY);
       const seen = window.localStorage.getItem('rockygpt_welcome_seen');
@@ -1120,7 +1159,7 @@ export default function Home() {
       const responseSuggestions = cleanSuggestedQuestions(data.suggestedQuestions);
       if (!finalAnswer) {
         throw new ChatRequestFailure(
-          'RockyGPT returned an incomplete answer. Please try again.',
+          `${APP_NAME} returned an incomplete answer. Please try again.`,
           data.requestId || response.headers.get('X-Request-Id') || undefined
         );
       }
@@ -1202,7 +1241,7 @@ export default function Home() {
             ? error
             : new ChatRequestFailure(
                 !hasReply || error instanceof TypeError
-                  ? 'We couldn’t reach RockyGPT. Check your connection and try again.'
+                  ? `We couldn’t reach ${APP_NAME}. Check your connection and try again.`
                   : error instanceof ChatStreamError
                   ? error.message
                   : 'Something went wrong while getting an answer. Please try again.'
@@ -1273,16 +1312,6 @@ export default function Home() {
     );
     setMessages(retryHistory);
     void sendMessage(failedMessage.retryContent, retryHistory);
-  };
-
-  const handleCopyAnswer = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(answerText(document.getElementById(`answer-${id}`)!));
-      triggerHaptic('success');
-    } catch (error) {
-      console.error('Clipboard error:', error);
-      triggerHaptic('error');
-    }
   };
 
   // The first sentence is the answer, and the college's own words below it can
@@ -1370,14 +1399,14 @@ export default function Home() {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip font-sans">
       <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
-        <div className="container flex h-14 max-w-2xl mx-auto items-center justify-between px-4">
+        <div className="container flex h-14 short:h-11 max-w-2xl mx-auto items-center justify-between px-4">
           {/* With big letters set in the browser, the name gets shorter, not the row of buttons:
               Safety was pushed off the screen (12-24). */}
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black text-white">
               <Bot className="h-5 w-5" />
             </div>
-            <h1 className="truncate pr-0.5 text-lg font-semibold tracking-tight">RockyGPT</h1>
+            <h1 className="truncate pr-0.5 text-lg font-semibold tracking-tight">{APP_NAME}</h1>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -1417,7 +1446,7 @@ export default function Home() {
               <button
                 type="button"
                 onClick={handleInstall}
-                aria-label="Install RockyGPT"
+                aria-label={`Install ${APP_NAME}`}
                 className="hidden min-h-11 min-w-11 items-center justify-center gap-2 px-3 rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-xs font-medium sm:flex"
               >
                 <Download aria-hidden="true" className="h-4 w-4" />
@@ -1517,7 +1546,7 @@ export default function Home() {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3 w-full">
-                    <h2 className="sr-only">RockyGPT said</h2>
+                    <h2 className="sr-only">{`${APP_NAME} said`}</h2>
                     <div className="flex items-end gap-3">
                       <Sparkles className="h-5 w-5 text-white" />
                       <div className="flex items-center gap-2">
@@ -1608,15 +1637,7 @@ export default function Home() {
                           )}
                         {!m.isTyping && (
                           <div className="-ml-3 flex flex-wrap items-center gap-1 text-muted-foreground">
-                            <button
-                              type="button"
-                              aria-label="Copy answer"
-                              data-no-haptic="true"
-                              onClick={() => handleCopyAnswer(m.id)}
-                              className="inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/5 hover:text-foreground"
-                            >
-                              <Copy className="h-4 w-4" />
-                            </button>
+                            <CopyButton answerId={`answer-${m.id}`} />
                           </div>
                         )}
                         {/*
@@ -1776,7 +1797,7 @@ export default function Home() {
                         {
                           icon: Download,
                           label: 'Add to Home Screen',
-                          desc: 'Open RockyGPT like an app',
+                          desc: `Open ${APP_NAME} like an app`,
                           action: () => void handleInstall(),
                           color: 'text-[#f4a8b5] bg-[#4d161d]/80 border-[#8E0A26]/40',
                         },
@@ -1794,7 +1815,7 @@ export default function Home() {
                   },
                   {
                     icon: Info,
-                    label: 'About RockyGPT',
+                    label: `About ${APP_NAME}`,
                     desc: 'The story & who built it',
                     action: () => {
                       setIsActionMenuOpen(false);
@@ -1845,7 +1866,7 @@ export default function Home() {
       {/* Input Area */}
       <section
         aria-label="Ask a question"
-        className={`fixed inset-x-0 bottom-0 z-[70] print:hidden bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
+        className={`fixed inset-x-0 bottom-0 z-[70] print:hidden bg-gradient-to-t from-background via-background to-transparent px-2 pb-4 pt-6 short:pt-2 sm:px-4 ${isSplashDismissed ? 'animate-hero-input' : 'opacity-0'}`}
       >
         <div className="mx-auto flex max-w-2xl min-w-0 items-center gap-2 sm:gap-3">
           <button
@@ -1866,7 +1887,7 @@ export default function Home() {
               className="relative flex min-w-0 flex-1 items-center rounded-2xl border border-border bg-muted focus-within:ring-2 focus-within:ring-[#f4a8b5] focus-within:ring-offset-2 focus-within:ring-offset-background"
             >
               <label htmlFor="chat-input" className="sr-only">
-                Message RockyGPT
+                {`Message ${APP_NAME}`}
               </label>
               <input
                 id="chat-input"
@@ -1875,9 +1896,10 @@ export default function Home() {
                 // Chrome kept every question and offered it to the next person at the same
                 // computer, although the privacy page says that a chat ends with its tab (12-24).
                 autoComplete="off"
+                enterKeyHint="send"
                 dir="auto"
                 className="min-w-0 flex-1 bg-transparent px-3 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground sm:px-5"
-                placeholder="Ask RockyGPT"
+                placeholder={`Ask ${APP_NAME}`}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 maxLength={MAX_MESSAGE_LENGTH}
@@ -1905,7 +1927,7 @@ export default function Home() {
               )}
             </form>
         </div>
-        <div className="mx-auto mt-1 hidden max-w-2xl px-1 sm:block">
+        <div className="mx-auto mt-1 hidden max-w-2xl px-1 sm:block short:hidden">
           <p className="rounded-xl bg-background/90 px-3 py-1 text-center text-xs leading-4 text-muted-foreground shadow-sm">
             Built for Roadrunners. Ask, explore, and verify.
           </p>
@@ -1939,7 +1961,7 @@ export default function Home() {
  */
 /**
  * How to install on iOS, where Safari has no install prompt to call. The
- * dialog used to say only "Add RockyGPT to your home screen" with no steps.
+ * dialog used to say only "Add the app to your home screen" with no steps.
  */
 function IOSInstallInstructions({ onClose }: { onClose: () => void }) {
   const dialogRef = useAccessibleDialog(true, onClose);
@@ -1958,7 +1980,7 @@ function IOSInstallInstructions({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="ios-install-title" className="text-lg font-bold mb-3">
-          Add RockyGPT to your Home Screen
+          {`Add ${APP_NAME} to your Home Screen`}
         </h2>
         <ol className="mb-5 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
           <li>

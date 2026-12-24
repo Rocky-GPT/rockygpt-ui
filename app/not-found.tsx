@@ -11,8 +11,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
+import { APP_NAME } from '@/lib/app-name';
+
 export const metadata: Metadata = {
-  title: 'Page not found | RockyGPT',
+  title: `Page not found | ${APP_NAME}`,
   robots: { index: false },
 };
 
@@ -24,17 +26,17 @@ export default function NotFound() {
           Page not found
         </p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-          This page isn&rsquo;t part of RockyGPT
+          This page isn&rsquo;t part of {APP_NAME}
         </h1>
         <p className="mt-4 text-base leading-7 text-muted-foreground">
-          The link may be mistyped or out of date. Everything RockyGPT does starts from the chat.
+          The link may be mistyped or out of date. Everything {APP_NAME} does starts from the chat.
         </p>
         <Link
           href="/"
           className="mt-8 inline-flex min-h-11 w-fit items-center gap-2 rounded-xl bg-[#4d161d] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#631c26]"
         >
           <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-          Back to RockyGPT
+          Back to {APP_NAME}
         </Link>
       </div>
     </main>

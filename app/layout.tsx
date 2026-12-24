@@ -1,6 +1,6 @@
 /**
  * @module app/layout
- * Root layout for the RockyGPT Next.js application.
+ * Root layout for the Next.js application.
  *
  * Sets global metadata (title, description, viewport, manifest),
  * applies the Geist font family, and wraps children in the
@@ -12,6 +12,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { DiningFilter } from "@/components/DiningFilter";
+import { APP_NAME } from "@/lib/app-name";
 import { diningIsHidden } from "@/lib/dining-filter";
 import { brainAddress } from "@/lib/services";
 import "@/app/globals.css";
@@ -30,13 +31,13 @@ const geistMono = Geist_Mono({
  * Site metadata rendered into the root document head.
  */
 export const metadata: Metadata = {
-  title: "RockyGPT | Ramapo College Assistant",
+  title: `${APP_NAME} | Ramapo College Assistant`,
   description: "AI chatbot for Ramapo College campus information. Get instant answers about dining, events, campus services, and more!",
-  applicationName: "RockyGPT",
+  applicationName: APP_NAME,
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "RockyGPT",
+    title: APP_NAME,
   },
   // The college has not said yes to the app yet, so search engines stay out.
   // Anybody who has the address can open it. Take this out after the yes.

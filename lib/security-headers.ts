@@ -90,7 +90,7 @@ export function buildSecurityHeaders(options: SecurityHeaderOptions = {}): Secur
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     {
       key: 'Permissions-Policy',
-      // RockyGPT uses none of these, so no page of it may even ask.
+      // The app uses none of these, so no page of it may even ask.
       value: 'camera=(), geolocation=(), microphone=(), payment=(), usb=()',
     },
   ];

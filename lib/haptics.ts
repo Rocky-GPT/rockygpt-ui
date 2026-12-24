@@ -1,6 +1,6 @@
 /**
  * @module haptics
- * Mobile haptic-feedback integration for the RockyGPT UI.
+ * Mobile haptic-feedback integration for the page.
  *
  * Wraps the `web-haptics` library to provide preset-based vibration,
  * delegated click haptics, and a repeating typing-pulse controller
