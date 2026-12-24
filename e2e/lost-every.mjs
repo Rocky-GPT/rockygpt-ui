@@ -28,7 +28,7 @@ async function visit(name, answer, { path = '/', wait = 6000, real = false } = {
     up.on('error', () => socket.destroy()); up.end(head);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const context = await browser.newContext({ ...playwright.devices['iPhone 13'], defaultBrowserType: undefined });
+  const context = await browser.newContext(engine === 'firefox' ? { viewport: { width: 390, height: 844 } } : { ...playwright.devices['iPhone 13'], defaultBrowserType: undefined });
   const page = await context.newPage();
   if (real) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
   page.on('pageerror', (e) => note('error ' + String(e).slice(0, 100)));
