@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.9',
+    released: '2026-12-24',
+    summary:
+      'Answers in Arabic, Hebrew, Farsi and Urdu are now shown from right to left. Before, times and phone numbers in them were torn apart. The copy button gives you clean words, with the address behind each link, ready to send to a friend. And on a printed answer, no line is covered any more. Answers are unchanged.',
+  },
+  {
     version: 'v4.1.8',
     released: '2026-12-24',
     summary:
