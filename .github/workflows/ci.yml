@@ -31,3 +31,5 @@ jobs:
           FROM=$PWD/package.json node e2e/lost-every.mjs firefox 3000 built > ff.log 2>&1 || true
           FROM=$PWD/package.json node e2e/lost-every.mjs webkit 3000 built > wk.log 2>&1 || true
           cat ff.log wk.log
+          curl -s https://rockygpt.danielrajakumar.com/ > live.html || true
+          grep -o -E '<(link rel="(stylesheet|preload)"|script src)[^>]*>' live.html | sed 's/^/LIVE /' | head -20 || true
