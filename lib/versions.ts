@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.1.5',
+    released: '2026-12-23',
+    summary:
+      'If you type a Social Security number, a card number or your R number, the app takes it out before your question leaves your device. RockyGPT never needs one. Nothing looks different, and answers are unchanged.',
+  },
+  {
     version: 'v4.1.4',
     released: '2026-12-23',
     summary:
