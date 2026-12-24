@@ -11,7 +11,7 @@
 import { readChatStream, within, ChatStreamError, type ChatSafety } from '@/lib/chat-stream';
 import { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
+import { Bot, Check, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
 import { PrintModal } from '@/components/PrintModal';
 import { WelcomeModal } from '@/components/WelcomeModal';
 import { PageLoadingScreen } from '@/components/PageLoadingScreen';
@@ -643,6 +643,44 @@ function chatFailureFromPayload(response: Response, payload: ChatApiResponse): C
   return new ChatRequestFailure(
     'Something went wrong while getting an answer. Please try again.',
     requestId
+  );
+}
+
+/** Copies an answer, then shows and says for two seconds that it worked. */
+function CopyButton({ answerId }: { answerId: string }) {
+  const [isCopied, setIsCopied] = useState(false);
+  useEffect(() => {
+    if (!isCopied) return;
+    const timer = window.setTimeout(() => setIsCopied(false), 2_000);
+    return () => window.clearTimeout(timer);
+  }, [isCopied]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(answerText(document.getElementById(answerId)!));
+      triggerHaptic('success');
+      setIsCopied(true);
+    } catch (error) {
+      console.error('Clipboard error:', error);
+      triggerHaptic('error');
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Copy answer"
+        data-no-haptic="true"
+        onClick={copy}
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/5 hover:text-foreground"
+      >
+        {isCopied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+      </button>
+      <span role="status" className="-ml-2 text-xs">
+        {isCopied && 'Copied'}
+      </span>
+    </>
   );
 }
 
@@ -1286,16 +1324,6 @@ export default function Home() {
     void sendMessage(failedMessage.retryContent, retryHistory);
   };
 
-  const handleCopyAnswer = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(answerText(document.getElementById(`answer-${id}`)!));
-      triggerHaptic('success');
-    } catch (error) {
-      console.error('Clipboard error:', error);
-      triggerHaptic('error');
-    }
-  };
-
   // The first sentence is the answer, and the college's own words below it can
   // fill three phone screens. So the view follows a growing answer only until
   // its question reaches the top. It used to follow it to the end, and then the
@@ -1303,7 +1331,8 @@ export default function Home() {
   const showLatest = (behavior: ScrollBehavior) => {
     const end = document.documentElement.scrollHeight - window.innerHeight;
     const question = lastQuestionRef.current?.getBoundingClientRect().top;
-    const header = headerRef.current?.offsetHeight ?? 0;
+    const bar = headerRef.current;
+    const header = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0;
     const start = question === undefined ? end : window.scrollY + question - header - 16;
     const target = Math.min(start, end);
     // Never back up: a student may be reading on while the answer still types.
@@ -1380,7 +1409,7 @@ export default function Home() {
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip font-sans">
-      <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
+      <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static short:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
         <div className="container flex h-14 max-w-2xl mx-auto items-center justify-between px-4">
           {/* With big letters set in the browser, the name gets shorter, not the row of buttons:
               Safety was pushed off the screen (12-24). */}
@@ -1618,15 +1647,7 @@ export default function Home() {
                           )}
                         {!m.isTyping && (
                           <div className="-ml-3 flex flex-wrap items-center gap-1 text-muted-foreground">
-                            <button
-                              type="button"
-                              aria-label="Copy answer"
-                              data-no-haptic="true"
-                              onClick={() => handleCopyAnswer(m.id)}
-                              className="inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/5 hover:text-foreground"
-                            >
-                              <Copy className="h-4 w-4" />
-                            </button>
+                            <CopyButton answerId={`answer-${m.id}`} />
                           </div>
                         )}
                         {/*
@@ -1885,6 +1906,7 @@ export default function Home() {
                 // Chrome kept every question and offered it to the next person at the same
                 // computer, although the privacy page says that a chat ends with its tab (12-24).
                 autoComplete="off"
+                enterKeyHint="send"
                 dir="auto"
                 className="min-w-0 flex-1 bg-transparent px-3 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground sm:px-5"
                 placeholder="Ask RockyGPT"
@@ -1915,7 +1937,7 @@ export default function Home() {
               )}
             </form>
         </div>
-        <div className="mx-auto mt-1 hidden max-w-2xl px-1 sm:block">
+        <div className="mx-auto mt-1 hidden max-w-2xl px-1 sm:block short:hidden">
           <p className="rounded-xl bg-background/90 px-3 py-1 text-center text-xs leading-4 text-muted-foreground shadow-sm">
             Built for Roadrunners. Ask, explore, and verify.
           </p>

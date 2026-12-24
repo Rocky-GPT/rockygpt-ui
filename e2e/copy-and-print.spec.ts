@@ -40,6 +40,9 @@ test('a copied answer holds words and addresses, and no signs of Markdown', asyn
     'Friday\t8 AM to 9 PM',
     'Call (201) 684-7570 or write to library@ramapo.edu.',
   ]);
+  const said = page.getByRole('status').filter({ hasText: /^Copied$/ });
+  await expect(said).toBeVisible();
+  await expect(said).toHaveCount(0);
   // The copy that was needed for a moment is gone again.
   await expect(page.locator('[id^="answer-"]')).toHaveCount(1);
 });

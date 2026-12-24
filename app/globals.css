@@ -8,6 +8,9 @@
 /* An iPhone with Safari's page zoom at 150% or more, or very big letters in a narrow window. The
    emergency number was cut off there (12-24). */
 @custom-variant tiny (@media (width < 17.5rem));
+/* A phone turned sideways, or a laptop at 400%. The top bar scrolls away there, so more of the answer
+   is on the screen. */
+@custom-variant short (@media (height < 30rem));
 
 @theme {
   /* Tailwind v4 ships no `xs`. 360px is the narrowest width where the header
@@ -300,6 +303,18 @@ body {
 
 .animate-splash-bar {
   animation: splashBar linear both;
+}
+
+/* The sentence under the logo comes when the page has not started after 15 seconds. */
+@keyframes stillLoading {
+  to {
+    visibility: visible;
+  }
+}
+
+.animate-still-loading {
+  visibility: hidden;
+  animation: stillLoading 0s 15s forwards;
 }
 
 /* Home Page Staggered Magical Entrance */
