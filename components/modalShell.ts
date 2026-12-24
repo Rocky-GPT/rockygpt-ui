@@ -24,7 +24,7 @@
  * The page behind is untouched. Only this box knows the keyboard is there.
  */
 export const MODAL_OVERLAY =
-  'fixed inset-x-0 top-[var(--viewport-top,0px)] h-[var(--viewport-height,100dvh)] z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200';
+  'fixed inset-x-0 top-[var(--viewport-top,0px)] h-[var(--viewport-height,100dvh)] z-[100] flex items-center justify-center p-4 tiny:p-2 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200';
 
 /**
  * The panel: every campus window (Safety, Print) is this exact box. Its height

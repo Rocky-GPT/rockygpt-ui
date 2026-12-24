@@ -234,6 +234,33 @@ test('layout reflows at a 200% zoom-equivalent viewport', async ({ page }, testI
   await expectNoHighImpactAxeFindings(page, '200-percent-zoom-reflow');
 });
 
+test('on a phone zoomed to 200% the emergency number and its button stay whole', async ({ page }) => {
+  // Safari's page zoom makes an iPhone 195 points wide. The Safety button was pushed off the
+  // screen there, and its window showed 201-684-6 (12-24).
+  await page.setViewportSize({ width: 195, height: 332 });
+  await submitChatQuestion(page);
+  await expect(page.getByRole('main').getByText(CHAT_ANSWER)).toBeVisible();
+  const safety = page.getByRole('button', { name: 'Campus safety' });
+  await expect(safety).toBeInViewport({ ratio: 1 });
+  await safety.click();
+  for (const number of ['201-684-6666', '201-684-7432']) {
+    const cut = await page
+      .getByRole('dialog')
+      .getByText(number, { exact: true })
+      .evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(cut, number).toBeLessThanOrEqual(0);
+  }
+});
+
+test('the answer grows with the letters that a person has set in the browser', async ({ page }) => {
+  // It had a size of its own: everything else on the page grew, the answer stayed small (12-24).
+  await submitChatQuestion(page);
+  const answer = page.getByRole('main').getByText(CHAT_ANSWER);
+  await expect(answer).toHaveCSS('font-size', '15px');
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  await expect(answer).toHaveCSS('font-size', '30px');
+});
+
 test('a wide table keeps its words whole', async ({ page }) => {
   // 12-22: next to a long cell, "Graduation" stood in five lines: "Gr ad ua tio n".
   const longCell = 'Applications received later are not listed in the program. '.repeat(8);

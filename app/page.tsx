@@ -1382,14 +1382,16 @@ export default function Home() {
     <div className="relative flex min-h-dvh flex-col overflow-x-clip font-sans">
       <header ref={headerRef} className={`sticky top-0 z-50 bg-background print:static ${isSplashDismissed ? 'animate-hero-header' : 'opacity-0'}`}>
         <div className="container flex h-14 max-w-2xl mx-auto items-center justify-between px-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-white">
+          {/* With big letters set in the browser, the name gets shorter, not the row of buttons:
+              Safety was pushed off the screen (12-24). */}
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black text-white">
               <Bot className="h-5 w-5" />
             </div>
-            <h1 className="text-lg font-semibold tracking-tight">RockyGPT</h1>
+            <h1 className="truncate pr-0.5 text-lg font-semibold tracking-tight">RockyGPT</h1>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {messages.length > 0 && (
               <button
                 type="button"
@@ -1460,7 +1462,7 @@ export default function Home() {
                     className={`flex items-center gap-3 text-left hover:opacity-70 transition-opacity ${isSplashDismissed ? 'animate-hero-prompt' : 'opacity-0'}`}
                     style={{ animationDelay: `${120 + index * 50}ms` }}
                   >
-                    <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
+                    <span className={`w-2.5 h-2.5 shrink-0 rounded-full ${color}`} />
                     <span className="text-foreground">{q}</span>
                   </button>
                 ))}
@@ -1518,7 +1520,7 @@ export default function Home() {
                     <h2 className="sr-only">You said</h2>
                     <div
                       dir={textDirection(m.content)}
-                      className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[15px] whitespace-pre-wrap [overflow-wrap:anywhere]"
+                      className="px-4 py-2.5 rounded-2xl bg-muted/80 text-foreground text-[0.9375rem] whitespace-pre-wrap [overflow-wrap:anywhere]"
                     >
                       {m.content}
                     </div>
@@ -1602,7 +1604,7 @@ export default function Home() {
                           ref={index === messages.length - 1 ? newestAnswerRef : undefined}
                           aria-busy={m.isTyping || undefined}
                           dir={textDirection(m.content)}
-                          className={`text-[15px] leading-7 text-foreground prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere] ${
+                          className={`text-[0.9375rem] leading-7 text-foreground prose prose-invert prose-sm max-w-none [overflow-wrap:anywhere] ${
                             m.isTyping ? 'rocky-answer-typing' : ''
                           }`}
                         >
