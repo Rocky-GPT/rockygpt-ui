@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test';
+import { APP_NAME } from '../lib/app-name';
 
 async function askFor(page: Page, answer: string) {
   await page.addInitScript(() => {
@@ -11,7 +12,7 @@ async function askFor(page: Page, answer: string) {
   await page.route('**/api/chat', (route) =>
     route.fulfill({ json: { requestId: 'copy-and-print-test', answer, citations: [] } }));
   await page.goto('/');
-  const box = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  const box = page.getByRole('textbox', { name: `Message ${APP_NAME}` });
   await box.fill('when is the library open');
   await box.press('Enter');
   await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();

@@ -6,6 +6,7 @@ import {
   type ChatMessageInput,
   type ChatRequest,
 } from '@/lib/brain-api';
+import { APP_NAME } from '@/lib/app-name';
 import {
   checkChatRateLimit,
   rateLimitHeaders,
@@ -243,7 +244,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         requestId,
         504,
         'model_timeout',
-        'RockyGPT took too long to answer. Please try again.',
+        `${APP_NAME} took too long to answer. Please try again.`,
         true,
         rateLimitHeaders(rateLimit)
       );
@@ -253,8 +254,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       503,
       'SERVICE_UNAVAILABLE',
       error instanceof BrainUnreachableError
-        ? 'RockyGPT is starting up.'
-        : 'RockyGPT is unavailable.',
+        ? `${APP_NAME} is starting up.`
+        : `${APP_NAME} is unavailable.`,
       true,
       rateLimitHeaders(rateLimit)
     );

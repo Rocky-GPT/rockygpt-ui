@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAccessibleDialog } from '@/components/useAccessibleDialog';
+import { APP_NAME } from '@/lib/app-name';
 import {
   Utensils,
   Bus,
@@ -55,11 +56,11 @@ const TOTAL_STEPS = 5;
 
 const STEP_META: Record<OnboardingStep, { title: string; subtitle: string }> = {
   1: {
-    title: 'Welcome to RockyGPT',
+    title: `Welcome to ${APP_NAME}`,
     subtitle: 'Your AI guide to Ramapo College',
   },
   2: {
-    title: 'The Story Behind RockyGPT',
+    title: `The Story Behind ${APP_NAME}`,
     subtitle: 'From a campaign promise to a campus assistant',
   },
   3: {
@@ -68,7 +69,7 @@ const STEP_META: Record<OnboardingStep, { title: string; subtitle: string }> = {
   },
   4: {
     title: 'Feature Highlights',
-    subtitle: 'Explore what Rocky can do around campus',
+    subtitle: `Explore what ${APP_NAME} can do around campus`,
   },
   5: {
     title: 'Starter Questions',
@@ -303,7 +304,7 @@ export function WelcomeModal({
         {/* Modal Body with balanced vertical content */}
         <div className="px-4 sm:px-5 py-4 overflow-y-auto max-h-[62vh] sm:max-h-[60vh] scrollbar-thin flex-1 space-y-3">
           
-          {/* ================= STEP 1: Meet RockyGPT ================= */}
+          {/* ================= STEP 1: Meet the app ================= */}
           {step === 1 && (
             <div className="space-y-3">
               {/* Hero Headline & Subtext */}
@@ -393,11 +394,11 @@ export function WelcomeModal({
             </div>
           )}
 
-          {/* ================= STEP 2: The Story Behind RockyGPT ================= */}
+          {/* ================= STEP 2: The story behind it ================= */}
           {step === 2 && (
             <div className="border-l-2 border-[#f4a8b5] pl-4 space-y-3.5 my-1 text-xs sm:text-[0.8125rem] leading-relaxed text-muted-foreground">
               <p className="animate-magical-item" style={{ animationDelay: '80ms' }}>
-                RockyGPT began with a promise I made during my 2023 SGA election campaign to improve Rocky the Roadrunner and make campus information easier for students to access.
+                {APP_NAME} began with a promise I made during my 2023 SGA election campaign to improve Rocky the Roadrunner and make campus information easier for students to access.
               </p>
               <p className="animate-magical-item" style={{ animationDelay: '160ms' }}>
                 The idea later became a business plan in my entrepreneurship class, and eventually my senior capstone project.
@@ -416,7 +417,7 @@ export function WelcomeModal({
                     Daniel Rajakumar
                   </div>
                   <div className="text-[0.6875rem] text-muted-foreground leading-tight">
-                    Class of ’26 · Developer of RockyGPT
+                    Class of ’26 · Developer of {APP_NAME}
                   </div>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 /**
  * @module versions
- * RockyGPT's production releases, shown under "Versions" on the About page.
+ * The app's production releases, shown under "Versions" on the About page.
  *
  * Newest first: the first entry is the one labelled Latest. A release adds one
  * entry at the top. `released` is when the release was merged into main, as a

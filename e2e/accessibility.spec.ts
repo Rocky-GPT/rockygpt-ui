@@ -1,6 +1,7 @@
 import axeCore, { type AxeResults } from 'axe-core';
 import { expect, test, type Locator, type Page, type Route } from 'playwright/test';
 import { ask } from './support/ask';
+import { APP_NAME } from '../lib/app-name';
 
 const CHAT_QUESTION = 'When does the library close?';
 const CHAT_ANSWER = 'The library closes at 10 PM tonight.';
@@ -128,7 +129,7 @@ async function expectVisibleKeyboardFocus(target: Locator) {
 }
 
 async function submitChatQuestion(page: Page) {
-  const chatInput = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  const chatInput = page.getByRole('textbox', { name: `Message ${APP_NAME}` });
   await chatInput.fill(CHAT_QUESTION);
   await chatInput.press('Enter');
 }
@@ -145,7 +146,7 @@ test.beforeEach(async ({ page }) => {
 test('primary chat flow works entirely by keyboard and passes Axe', async ({ page }) => {
   await expectNoHighImpactAxeFindings(page, 'initial-chat');
 
-  const chatInput = page.getByRole('textbox', { name: 'Message RockyGPT' });
+  const chatInput = page.getByRole('textbox', { name: `Message ${APP_NAME}` });
   await tabTo(page, chatInput);
   await expect(chatInput).toBeFocused();
   await expectVisibleKeyboardFocus(chatInput);
@@ -223,7 +224,7 @@ test('layout reflows at a 200% zoom-equivalent viewport', async ({ page }, testI
   // Browser zoom from 100% to 200% halves the available CSS-pixel viewport.
   // A 640px viewport therefore exercises the reflow of a 1280px desktop at 200%.
   await page.setViewportSize({ width: 640, height: 720 });
-  await expect(page.getByRole('textbox', { name: 'Message RockyGPT' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: `Message ${APP_NAME}` })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open campus actions menu' })).toBeVisible();
 
   const overflow = await page.evaluate(() => ({
@@ -494,8 +495,8 @@ test('network failure explains the connection problem and can be retried', async
   });
 
   await submitChatQuestion(page);
-  const alert = page.getByRole('alert').filter({ hasText: /couldn.t reach rockyGPT/i });
-  await expect(alert).toContainText(/couldn.t reach rockyGPT/i);
+  const alert = page.getByRole('alert').filter({ hasText: `couldn’t reach ${APP_NAME}` });
+  await expect(alert).toContainText(`couldn’t reach ${APP_NAME}`);
   await expect(alert).toContainText(/connection/i);
   await expect(alert).not.toContainText(/failed to fetch|networkerror/i);
 

@@ -15,6 +15,7 @@
  */
 
 import { useEffect } from 'react';
+import { APP_NAME } from '@/lib/app-name';
 
 export default function Error({
   error,
@@ -24,14 +25,14 @@ export default function Error({
   retry: () => void;
 }) {
   useEffect(() => {
-    console.error('RockyGPT page error:', error);
+    console.error(`${APP_NAME} page error:`, error);
   }, [error]);
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-6 text-center">
       <h1 className="text-xl font-semibold text-foreground">Something went wrong on this page</h1>
       <p className="max-w-sm text-sm text-muted-foreground">
-        RockyGPT hit an unexpected problem. Trying again usually works — campus data may have been
+        {APP_NAME} hit an unexpected problem. Trying again usually works — campus data may have been
         briefly unavailable.
       </p>
       <div className="flex items-center gap-2">
