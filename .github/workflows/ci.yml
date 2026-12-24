@@ -58,3 +58,13 @@ jobs:
       # no model credentials or network calls are used.
       - name: Accessibility and browser regression tests
         run: npm run test:e2e
+
+      # Picture, video and steps of every failed try, also of one that a second
+      # try made good.
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-test-failures
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
