@@ -4,104 +4,64 @@ import { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 
 interface PageLoadingScreenProps {
-  /** Explicit display duration in ms (if omitted, 900ms for a first visit and 750ms after that) */
-  minDuration?: number;
-  /** Triggered right when the splash screen begins its dissolve transition */
-  onFadeStart?: () => void;
-  /** Callback when loading animation is completely dismissed */
-  onComplete?: () => void;
+  /** Called when the splash begins to dissolve, or at once when it is skipped. */
+  onFadeStart: () => void;
 }
 
-export function PageLoadingScreen({
-  minDuration,
-  onFadeStart,
-  onComplete,
-}: PageLoadingScreenProps) {
-  const [isVisible, setIsVisible] = useState(false);
-  const [isFadingOut, setIsFadingOut] = useState(false);
-  const [isFirstTime, setIsFirstTime] = useState(false);
-  const [progress, setProgress] = useState(0);
+// The splash opens a visit. Whoever comes back from the About page goes straight to the chat.
+let visitIsOpen = false;
 
-  // The parent re-creates these callbacks on every render, so keep them in refs
+export function PageLoadingScreen({ onFadeStart }: PageLoadingScreenProps) {
+  // The server draws the splash as well. On a slow phone the program needs over 2 seconds to
+  // load, and until then the page used to be empty.
+  const [isVisible, setIsVisible] = useState(() => !visitIsOpen);
+  const [isFadingOut, setIsFadingOut] = useState(false);
+  /** How long the bar of a first visit runs, 0 = no bar. */
+  const [barMs, setBarMs] = useState(0);
+
+  // The parent re-creates its callback on every render, so keep it in a ref
   // and let the splash sequence below run exactly once per mount.
   const onFadeStartRef = useRef(onFadeStart);
-  const onCompleteRef = useRef(onComplete);
   useEffect(() => {
     onFadeStartRef.current = onFadeStart;
-    onCompleteRef.current = onComplete;
   });
 
   useEffect(() => {
-    // If automated testing, never mount splash to prevent test interference
-    if (typeof navigator !== 'undefined' && navigator.webdriver) {
-      onFadeStartRef.current?.();
-      onCompleteRef.current?.();
-      return;
-    }
-
-    // `next dev` only: a production build on localhost shows the splash exactly as Vercel does.
-    const isDev = process.env.NODE_ENV === 'development';
-
-    // In dev build: skip splash screen on refresh for instant development speed
-    if (isDev) {
-      onFadeStartRef.current?.();
-      onCompleteRef.current?.();
+    const isOpening = !visitIsOpen;
+    visitIsOpen = true;
+    // Tests and `next dev` skip it. A production build on localhost shows it exactly as Vercel does.
+    if (!isOpening || navigator.webdriver || process.env.NODE_ENV === 'development') {
+      setIsVisible(false);
+      onFadeStartRef.current();
       return;
     }
 
     // A first visit already gets the welcome tour right after this, so the
     // splash is a brand moment, not a wait: it held new students for 2.7s of
     // scripted progress before they could do anything.
-    // First visit = 900ms, later visits = 750ms (plus a 300ms dissolve).
-    let effectiveDuration = minDuration;
-    let isFirst = false;
-    if (effectiveDuration === undefined) {
-      try {
-        const seen = typeof window !== 'undefined' && window.localStorage.getItem('rockygpt_welcome_seen');
-        isFirst = !seen;
-        effectiveDuration = isFirst ? 900 : 750;
-      } catch {
-        effectiveDuration = 750;
-      }
-    } else {
-      isFirst = effectiveDuration > 1500;
+    let isFirstVisit = false;
+    try {
+      isFirstVisit = !window.localStorage.getItem('rockygpt_welcome_seen');
+    } catch {
+      // Storage can be blocked. Then every visit is a later visit.
     }
-
-    setIsFirstTime(isFirst);
-    setIsVisible(true);
-
-    // Smoothly animate progress bar to 100% over the active duration if shown
-    const start = performance.now();
-    let frameId: number;
-
-    const tick = (now: number) => {
-      const elapsed = now - start;
-      const pct = Math.min(100, Math.round((elapsed / Math.max(1, effectiveDuration - 50)) * 100));
-      setProgress(pct);
-      if (pct < 100) {
-        frameId = requestAnimationFrame(tick);
-      }
-    };
-    if (isFirst) {
-      frameId = requestAnimationFrame(tick);
-    }
+    // It counts from the moment the student sees it, so a slow phone doesn't wait twice.
+    const seenAt = performance.getEntriesByType('paint')[0]?.startTime ?? performance.now();
+    const left = Math.max(0, seenAt + (isFirstVisit ? 900 : 750) - performance.now());
+    if (isFirstVisit && left > 300) setBarMs(left - 50);
 
     let removeTimer: ReturnType<typeof setTimeout>;
     const timer = setTimeout(() => {
       setIsFadingOut(true);
-      onFadeStartRef.current?.();
-      removeTimer = setTimeout(() => {
-        setIsVisible(false);
-        onCompleteRef.current?.();
-      }, 300); // 300ms smooth dissolve
-    }, effectiveDuration);
+      onFadeStartRef.current();
+      removeTimer = setTimeout(() => setIsVisible(false), 300); // 300ms smooth dissolve
+    }, left);
 
     return () => {
-      if (frameId) cancelAnimationFrame(frameId);
       clearTimeout(timer);
       clearTimeout(removeTimer);
     };
-  }, [minDuration]);
+  }, []);
 
   if (!isVisible) return null;
 
@@ -145,15 +105,17 @@ export function PageLoadingScreen({
           Your AI Guide to Ramapo College
         </p>
 
-        {/* Luminous Energy Beam (Only shown on First-Time Welcome Launch) */}
-        {isFirstTime && (
-          <div className="mt-3 w-44 sm:w-56 h-1 rounded-full bg-white/10 overflow-hidden relative shadow-[0_0_10px_rgba(142,10,38,0.3)]">
+        {/* Luminous Energy Beam, only on a first visit. Its room is always kept, so the logo never jumps. */}
+        <div
+          className={`mt-3 w-44 sm:w-56 h-1 rounded-full bg-white/10 overflow-hidden relative shadow-[0_0_10px_rgba(142,10,38,0.3)] ${barMs ? '' : 'invisible'}`}
+        >
+          {barMs > 0 && (
             <div
-              className="h-full bg-gradient-to-r from-[#8a2432] via-[#d43f5e] to-[#f4a8b5] transition-all duration-75 ease-out shadow-[0_0_14px_#f4a8b5]"
-              style={{ width: `${progress}%` }}
+              className="animate-splash-bar h-full bg-gradient-to-r from-[#8a2432] via-[#d43f5e] to-[#f4a8b5] shadow-[0_0_14px_#f4a8b5]"
+              style={{ animationDuration: `${barMs}ms` }}
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

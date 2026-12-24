@@ -1878,10 +1878,7 @@ export default function Home() {
           handleSuggestionClick(prompt);
         }}
       />
-      <PageLoadingScreen
-        onFadeStart={handleSplashFadeStart}
-        onComplete={() => setIsSplashDismissed(true)}
-      />
+      <PageLoadingScreen onFadeStart={handleSplashFadeStart} />
 
       {showIOSInstructions && (
         <IOSInstallInstructions onClose={() => setShowIOSInstructions(false)} />
