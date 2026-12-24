@@ -30,10 +30,15 @@ test('pictures', async ({ page }, info) => {
   const shot = async (name: string, whole = false) => {
     await page.waitForTimeout(900);
     number += 1;
-    await page.screenshot({
-      path: `test-results/pictures/${info.project.name}-${String(number).padStart(2, '0')}-${name}.png`,
-      fullPage: whole,
-    });
+    // The network of my workroom refuses GitHub's file store, so the pictures go into the log.
+    const picture = await page.screenshot({ type: 'jpeg', quality: 55, scale: 'css', fullPage: whole });
+    const text = picture.toString('base64');
+    const parts = Math.ceil(text.length / 6000);
+    for (let i = 0; i < parts; i += 1) {
+      console.log(
+        `PIC ${info.project.name}-${String(number).padStart(2, '0')}-${name} ${i + 1}/${parts} ${text.slice(i * 6000, (i + 1) * 6000)}`
+      );
+    }
   };
   // The badge of `next dev` lies on top of the menu button.
   await page.addInitScript(() => {

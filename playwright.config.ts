@@ -38,7 +38,7 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 2 : 0,
+  retries: 0,
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI
     ? [['line'], ['html', { outputFolder: 'playwright-report', open: 'never' }]]
@@ -56,8 +56,8 @@ export default defineConfig({
   },
   webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : localWebServers,
   projects: [
-    { name: 'iphone-webkit', use: { ...devices['iPhone 13'] }, testMatch: /look/ },
-    { name: 'desktop-webkit', use: { ...devices['Desktop Safari'] } },
-    { name: 'desktop-firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'iphone-webkit', use: { ...devices['iPhone 13'] }, testMatch: /look|stress/ },
+    { name: 'desktop-webkit', use: { ...devices['Desktop Safari'] }, testMatch: /look|stress/ },
+    { name: 'desktop-firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /look/ },
   ],
 });
