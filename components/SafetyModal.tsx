@@ -43,9 +43,9 @@ export function SafetyModal({ isOpen, onClose }: ModalProps) {
         tabIndex={-1}
         className={MODAL_PANEL}>
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-background">
+        <div className="flex items-center justify-between px-6 py-4 tiny:px-3 tiny:py-2 border-b border-border bg-background">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-red-500/10 rounded-xl">
+            <div className="p-2.5 bg-red-500/10 rounded-xl tiny:hidden">
               <Shield className="w-5 h-5 text-red-500" />
             </div>
             <div>
@@ -59,17 +59,17 @@ export function SafetyModal({ isOpen, onClose }: ModalProps) {
         </div>
 
         {/* Content */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 tiny:p-3 space-y-4">
           {/* Emergency Call */}
           <a
             href="tel:2016846666"
-            className="flex items-center gap-4 p-4 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 transition-colors"
+            className="flex items-center gap-4 p-4 tiny:p-3 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 transition-colors"
           >
-            <div className="p-3 bg-red-500 rounded-full shrink-0">
+            <div className="p-3 bg-red-500 rounded-full shrink-0 tiny:hidden">
               <Phone className="w-6 h-6 text-white" />
             </div>
             <div className="min-w-0">
-              <p className="text-lg font-bold text-red-600 dark:text-red-400 tabular-nums whitespace-nowrap">
+              <p className="text-lg font-bold text-red-600 dark:text-red-400 tabular-nums">
                 201-684-6666
               </p>
               <p className="text-sm text-muted-foreground">Emergency · Public Safety 24/7</p>
@@ -79,13 +79,13 @@ export function SafetyModal({ isOpen, onClose }: ModalProps) {
           {/* Non-Emergency */}
           <a
             href="tel:2016847432"
-            className="flex items-center gap-4 p-4 bg-muted/50 border border-border rounded-xl hover:bg-muted transition-colors"
+            className="flex items-center gap-4 p-4 tiny:p-3 bg-muted/50 border border-border rounded-xl hover:bg-muted transition-colors"
           >
-            <div className="p-3 bg-primary/10 rounded-full shrink-0">
+            <div className="p-3 bg-primary/10 rounded-full shrink-0 tiny:hidden">
               <Phone className="w-6 h-6 text-primary" />
             </div>
             <div className="min-w-0">
-              <p className="text-lg font-bold tabular-nums whitespace-nowrap">201-684-7432</p>
+              <p className="text-lg font-bold tabular-nums">201-684-7432</p>
               <p className="text-sm text-muted-foreground">Non-emergency · Inquiries &amp; escorts</p>
             </div>
           </a>

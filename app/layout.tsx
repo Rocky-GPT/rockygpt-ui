@@ -79,16 +79,24 @@ export const viewport = {
  * This program itself waits for the style sheet, so it can miss what gets lost before. That is why
  * it looks once more when the page has loaded: which style sheet holds no rules (Firefox keeps an
  * empty one), and after five seconds, if the logo is still there.
+ *
+ * A very old browser can never start the program, so three times are enough.
  */
 const REPAIR = `{
   const asked = new Set();
   let missing = 0;
   let needsPage = false;
   const logo = () => document.getElementById('splash');
-  const last = () => Number(sessionStorage.getItem('rockygpt_loaded_again'));
+  let loads = [];
+  try {
+    loads = [].concat(JSON.parse(sessionStorage.getItem('rockygpt_loaded_again')) || []);
+  } catch {}
+  const sinceLast = () => Date.now() - (loads.at(-1) || 0);
   const loadAgain = () => {
-    if (document.querySelector('form') && !logo()) return;
-    sessionStorage.setItem('rockygpt_loaded_again', Date.now());
+    if (missing || !needsPage || loads.length > 2 || (document.querySelector('form') && !logo())) return;
+    needsPage = false;
+    loads.push(Date.now());
+    sessionStorage.setItem('rockygpt_loaded_again', JSON.stringify(loads));
     location.reload();
   };
   const get = (file) => {
@@ -100,7 +108,7 @@ const REPAIR = `{
       missing -= 1;
       if (ok && file.rel && !address.endsWith('again')) file.href = address + (address.includes('?') ? '&again' : '?again');
       else needsPage = true;
-      if (!missing && needsPage) setTimeout(loadAgain, Math.max(0, last() + 10000 - Date.now()));
+      if (!missing && needsPage) setTimeout(loadAgain, Math.max(0, 10000 - sinceLast()));
     }, () => setTimeout(ask, 1000));
     ask();
   };
@@ -116,8 +124,10 @@ const REPAIR = `{
       get(link);
     }
     const look = setInterval(() => {
-      if (!logo()) clearInterval(look);
-      else if (Date.now() - last() > 30000) document.querySelectorAll('script[src*="/_next/"]').forEach(get);
+      if (!logo()) {
+        clearInterval(look);
+        sessionStorage.removeItem('rockygpt_loaded_again');
+      } else if (sinceLast() > 30000) document.querySelectorAll('script[src*="/_next/"]').forEach(get);
     }, 5000);
   });
 }`;
