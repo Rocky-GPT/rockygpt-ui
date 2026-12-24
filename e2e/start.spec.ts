@@ -139,8 +139,9 @@ test('a lost file never takes away what somebody is typing', async ({ page }) =>
       document.querySelector(file)!.dispatchEvent(new Event('error'));
     }
   });
-  // In Firefox a style sheet can fail after the chat has started. It is put in without a new page.
-  await expect(page.locator('link[rel="stylesheet"][href$="?again"]')).toHaveCount(1);
+  // In Firefox a style sheet can fail after the chat has started. It is put in without a new page,
+  // under a name that still tells Vercel which version of the site it belongs to.
+  await expect(page.locator('link[rel="stylesheet"][href$="?dpl=dpl_test&again"]')).toHaveCount(1);
   await page.waitForTimeout(1_000);
   expect(hasLoadedAgain).toBe(false);
   await expect(page.getByRole('textbox', { name: 'Message RockyGPT' })).toHaveValue('when is the gym open');
