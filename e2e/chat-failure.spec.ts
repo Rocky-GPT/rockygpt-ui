@@ -1,13 +1,9 @@
 import { expect, test, type Page } from 'playwright/test';
+import { ask } from './support/ask';
 
 const QUESTION = 'How can I contact Financial Aid?';
 const QUOTA_MESSAGE =
   "RockyGPT is currently unavailable. Please use Ramapo's official resources for campus information.";
-
-async function submitQuestion(page: Page) {
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill(QUESTION);
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
-}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -35,7 +31,7 @@ test('exhausted provider quota keeps the service message and offers no retry', a
   });
 
   await page.goto('/');
-  await submitQuestion(page);
+  await ask(page, QUESTION);
 
   const alert = page.getByRole('alert').filter({ hasText: 'Support ID:' });
   await expect(alert.getByText(QUOTA_MESSAGE, { exact: true })).toBeVisible();
@@ -58,7 +54,7 @@ test('recoverable rate limiting still offers retry', async ({ page }) => {
   );
 
   await page.goto('/');
-  await submitQuestion(page);
+  await ask(page, QUESTION);
 
   const alert = page.getByRole('alert').filter({ hasText: 'Support ID:' });
   await expect(alert).toContainText('reached the chat limit');
@@ -89,7 +85,7 @@ for (const scenario of [
       });
     });
     await page.goto('/');
-    await submitQuestion(page);
+    await ask(page, QUESTION);
     const alert = page.getByRole('alert').filter({ hasText: 'Support ID:' });
     await expect(alert.getByText(scenario.message, { exact: true })).toBeVisible();
     await expect(alert).toContainText('clear-error-test');
@@ -107,7 +103,7 @@ test('a gateway timeout without JSON still explains the timeout and keeps the su
     body: '<h1>Gateway Timeout</h1>',
   }));
   await page.goto('/');
-  await submitQuestion(page);
+  await ask(page, QUESTION);
   const alert = page.getByRole('alert').filter({ hasText: 'Support ID:' });
   await expect(alert).toContainText('RockyGPT took too long to answer. Please try again.');
   await expect(alert).toContainText('gateway-timeout-test');
@@ -117,8 +113,7 @@ test('a spent AI budget still shows emergency help with Public Safety’s number
   // With the budget spent, "someone passed out and isn't waking up" got only "monthly AI
   // allowance exhausted" (09-28). This goes through the real chat route to the mock Brain.
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('__mock_budget_exhausted__');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, '__mock_budget_exhausted__');
 
   const alert = page.getByRole('alert').filter({ hasText: 'Support ID:' });
   await expect(alert).toContainText('call 911');
@@ -136,7 +131,7 @@ test('a spent AI budget still shows emergency help with Public Safety’s number
 test('when RockyGPT can’t be reached, the 911 and 988 line still shows', async ({ page }) => {
   await page.route('**/api/chat', (route) => route.abort('failed'));
   await page.goto('/');
-  await submitQuestion(page);
+  await ask(page, QUESTION);
 
   const alert = page.getByRole('alert').filter({ hasText: 'couldn’t reach RockyGPT' });
   await expect(alert).toContainText('If you or someone else is in danger, call 911.');
@@ -183,7 +178,7 @@ test('after a moment without network "Try again" brings the answer', async ({ pa
   await breakRobotCheck(page, 'fails');
   const questions = await answerQuestions(page);
   await page.goto('/');
-  await submitQuestion(page);
+  await ask(page, QUESTION);
   const alert = page.getByRole('alert').filter({ hasText: UNREACHABLE });
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('main').getByText(ANSWER)).toBeVisible();
@@ -195,7 +190,7 @@ test('a question without any sign ends after 30 seconds and never leaves late', 
   await breakRobotCheck(page, 'waits');
   const questions = await answerQuestions(page);
   await page.goto('/');
-  await submitQuestion(page);
+  await ask(page, QUESTION);
   await expect(page.getByText('Sending your question…')).toBeVisible();
   await page.clock.runFor(30_000);
   const alert = page.getByRole('alert').filter({ hasText: UNREACHABLE });
@@ -208,10 +203,9 @@ test('after Stop the next question does not wait for the old robot check', async
   await breakRobotCheck(page, 'waits');
   const questions = await answerQuestions(page);
   await page.goto('/');
-  await submitQuestion(page);
+  await ask(page, QUESTION);
   await page.getByRole('button', { name: 'Stop response' }).click();
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('is the library open');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, 'is the library open');
   await expect(page.getByRole('main').getByText(ANSWER)).toBeVisible();
   expect(questions).toEqual(['is the library open']);
 });
@@ -226,7 +220,7 @@ test('a connection that goes silent ends too', async ({ page }) => {
         : send(...call);
   });
   await page.goto('/');
-  await submitQuestion(page);
+  await ask(page, QUESTION);
   await expect(page.getByText('Sending your question…')).toBeVisible();
   await page.clock.runFor(65_000);
   const alert = page.getByRole('alert').filter({ hasText: 'ended before an answer arrived' });
@@ -242,7 +236,7 @@ test('a phone that was put away for five minutes still gets its answer', async (
   });
   await page.goto('/');
   const asked = page.waitForRequest('**/api/chat');
-  await submitQuestion(page);
+  await ask(page, QUESTION);
   await asked;
   await page.clock.fastForward('05:00');
   answer();

@@ -93,8 +93,10 @@ const REPAIR = `{
   } catch {}
   const sinceLast = () => Date.now() - (loads.at(-1) || 0);
   const loadAgain = () => {
-    if (loads.length > 2 || (document.querySelector('form') && !logo())) return;
-    sessionStorage.setItem('rockygpt_loaded_again', JSON.stringify([...loads, Date.now()]));
+    if (missing || !needsPage || loads.length > 2 || (document.querySelector('form') && !logo())) return;
+    needsPage = false;
+    loads.push(Date.now());
+    sessionStorage.setItem('rockygpt_loaded_again', JSON.stringify(loads));
     location.reload();
   };
   const get = (file) => {

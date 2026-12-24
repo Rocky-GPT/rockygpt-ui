@@ -1,5 +1,6 @@
 import axeCore, { type AxeResults } from 'axe-core';
 import { expect, test, type Locator, type Page, type Route } from 'playwright/test';
+import { ask } from './support/ask';
 
 const CHAT_QUESTION = 'When does the library close?';
 const CHAT_ANSWER = 'The library closes at 10 PM tonight.';
@@ -337,8 +338,7 @@ test('a long answer is shown from its start', async ({ page }) => {
   expect(question!.y).toBeGreaterThanOrEqual(headerBottom);
 
   // A short answer after it is shown whole, down to its buttons.
-  await page.getByRole('textbox', { name: 'Message RockyGPT' }).fill('thx');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await ask(page, 'thx');
   await expect(copyButtons).toHaveCount(2);
   await expect(page.getByRole('main').getByText('You are welcome.')).toBeInViewport({ ratio: 1 });
   await expect(copyButtons.nth(1)).toBeInViewport();
