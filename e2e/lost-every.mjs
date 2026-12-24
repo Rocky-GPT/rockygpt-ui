@@ -6,6 +6,13 @@ const playwright = load('playwright');
 const [engine, target, label, only] = process.argv.slice(2);
 const browser = await playwright[engine].launch({ executablePath: process.env.BROWSER_FILE || undefined });
 let bad = 0;
+const pass = (req, res) => {
+  const up = http.request({ host: '127.0.0.1', port: target, path: req.url, method: req.method, headers: { ...req.headers, host: `localhost:${target}`, connection: 'close' } }, (r) => {
+      const h = { ...r.headers }; if (h['content-security-policy']) h['content-security-policy'] = h['content-security-policy'].replace(/;?\s*upgrade-insecure-requests/, ''); delete h['strict-transport-security'];
+      res.writeHead(r.statusCode, h); r.pipe(res);
+    });
+    up.on('error', () => res.destroy()); req.pipe(up);
+};
 async function visit(name, answer, { path = '/', wait = 6000, real = false } = {}) {
   let pages = 0; let lost = 0; const asked = []; const log = []; const began = Date.now(); const note = (t) => log.push(`${((Date.now() - began) / 1000).toFixed(1)}s ${t}`);
   const server = http.createServer((req, res) => {
@@ -14,13 +21,10 @@ async function visit(name, answer, { path = '/', wait = 6000, real = false } = {
       const file = decodeURIComponent(req.url.split('/_next/')[1]); const again = asked.filter((f) => f === file).length; asked.push(file);
       const what = answer({ file, again, pages, ms: Date.now() - began });
       if (what === 'lost') { lost += 1; note(`lost ${file.split('/').pop().slice(0, 34)}`); req.socket.destroy(); return; }
+      if (typeof what === 'number') { setTimeout(() => pass(req, res), what); return; }
       if (what === 'gone') { lost += 1; note(`gone ${file.split('/').pop().slice(0, 34)}`); res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('gone'); return; }
     }
-    const up = http.request({ host: '127.0.0.1', port: target, path: req.url, method: req.method, headers: { ...req.headers, host: `localhost:${target}`, connection: 'close' } }, (r) => {
-      const h = { ...r.headers }; if (h['content-security-policy']) h['content-security-policy'] = h['content-security-policy'].replace(/;?\s*upgrade-insecure-requests/, ''); delete h['strict-transport-security'];
-      res.writeHead(r.statusCode, h); r.pipe(res);
-    });
-    up.on('error', () => res.destroy()); req.pipe(up);
+    pass(req, res);
   });
   server.on('upgrade', (req, socket, head) => {
     const up = http.request({ host: '127.0.0.1', port: target, path: req.url, headers: { ...req.headers, host: `localhost:${target}`, origin: `http://localhost:${target}` } });
@@ -55,6 +59,11 @@ if (!only || only === 'more') {
   let r = await visit('all lost for 3 seconds', (q) => (q.ms < 3000 ? 'lost' : ''), { wait: 9000 }); show(r, r.works);
   r = await visit('scripts back after 1 second, style sheet after 3', (q) => (q.ms < (/\.css/.test(q.file) ? 3000 : 1000) ? 'lost' : ''), { wait: 9000 }); show(r, r.works);
   r = await visit('style sheet back after 1 second, scripts after 3', (q) => (q.ms < (/\.css/.test(q.file) ? 1000 : 3000) ? 'lost' : ''), { wait: 9000 }); show(r, r.works);
+  for (const pause of [300, 1000]) {
+    r = await visit(`all scripts lost at once, style sheet takes ${pause} ms`, (q) => (/\.css/.test(q.file) ? pause : q.again === 0 ? 'lost' : '')); show(r, r.works);
+    r = await visit(`first script lost, style sheet takes ${pause} ms`, (q) => (/\.css/.test(q.file) ? pause : /webpack-|hmr-client/.test(q.file) && q.again === 0 ? 'lost' : '')); show(r, r.works);
+    r = await visit(`old page, one script is gone, style sheet takes ${pause} ms`, (q) => (/\.css/.test(q.file) ? pause : /app\/page-/.test(q.file) && q.pages < 2 ? 'gone' : '')); show(r, r.works);
+  }
   const main = plain.files.find((f) => /page-|app_page|_app_|page_tsx/.test(f)) ?? plain.files.at(-1);
   r = await visit(`old page, its file is gone (${main.split('/').pop().slice(0, 24)})`, (q) => (q.file === main && q.pages < 2 ? 'gone' : '')); show(r, r.works);
   r = await visit('a file that never comes back', (q) => (q.file === main ? 'gone' : ''), { wait: 8000 }); show(r, !r.works && r.pages <= 3);

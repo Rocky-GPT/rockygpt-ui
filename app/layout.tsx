@@ -112,7 +112,8 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: ASK_AGAIN }} />
+        {/* Not a plain script: that would wait for the style sheet and miss what gets lost before. */}
+        <script type="module" async dangerouslySetInnerHTML={{ __html: ASK_AGAIN }} />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
