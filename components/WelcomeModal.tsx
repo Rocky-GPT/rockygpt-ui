@@ -154,7 +154,7 @@ const ROLE_PROMPTS: Record<UserRole, string[]> = {
   parent: [
     "Where is designated visitor parking when coming to visit campus?",
     "What campus safety resources and 24/7 security escorts are available?",
-    "When is Commencement and where is it?",
+    "When is Family Day and graduation Commencement ceremony?",
     "How can I add funds to my student's flex account or check meal plans?",
     "What health and counseling services are available for students?",
   ],
