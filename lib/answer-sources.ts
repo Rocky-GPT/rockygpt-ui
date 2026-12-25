@@ -22,10 +22,15 @@ export function answerParts(content: string) {
   if (SOURCE_LINE.test(said) || /\b(?:911|988)\b/.test(said)) {
     return { said: content, sources: [], remarks: '' };
   }
-  const sources = rest.map((source): AnswerSourceText => {
-    const [link, name] = SOURCE_LINE.exec(source) ?? ['', ''];
-    return { name, link: link.trim(), text: source.slice(link.length) };
-  });
+  const sources: AnswerSourceText[] = [];
+  for (const source of rest) {
+    const [line, name] = SOURCE_LINE.exec(source) ?? ['', ''];
+    const [link, text] = [line.trim(), source.slice(line.length)];
+    const last = sources.at(-1);
+    // A menu may name its page again with every dish.
+    if (last?.link === link) last.text += `\n\n${text}`;
+    else sources.push({ name, link, text });
+  }
   return { said, sources, remarks: remarks.trim() };
 }
 

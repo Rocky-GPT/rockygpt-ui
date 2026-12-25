@@ -50,6 +50,15 @@ test('a long source shows the lines that fit the answer, and all of it after a t
   await expect(page.getByRole('link', { name: 'Cost Information' })).toBeInViewport();
 });
 
+test('what comes from the same page stands below one link', async ({ page }) => {
+  const dish = (name: string) => `[Birch](https://ramapo.sodexomyway.com/birch)  \nDinner · ${name}`;
+  await getAnswer(page, `Birch has pizza and soup tonight.\n\n${dish('Pizza')}\n\n${dish('Soup')}\n\n${OFFICE}`);
+  await expect(page.getByRole('link', { name: 'Birch', exact: true })).toHaveCount(1);
+  await expect(page.getByText('Dinner · Pizza', { exact: true })).toBeInViewport();
+  await expect(page.getByText('Dinner · Soup', { exact: true })).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Student Accounts', exact: true })).toBeInViewport();
+});
+
 test('a copied answer has the whole source, and not the word on the button', async ({ page }) => {
   await getAnswer(page, `A parking permit is $250.00 for a year.\n\n${PRICES}`);
   await page.getByRole('button', { name: 'Copy answer' }).click();
