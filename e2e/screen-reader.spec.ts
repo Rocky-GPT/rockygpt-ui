@@ -129,7 +129,8 @@ test('an answer in Spanish is read with a Spanish voice, and the words of the co
   await ask(page, '¿Está abierta la biblioteca?');
   const answer = page.locator('[id^="answer-"]').first();
   await expect(answer.getByText('La biblioteca está cerrada')).toHaveAttribute('lang', 'es');
-  await expect(answer.getByText('The library is closed')).toHaveAttribute('lang', 'en');
+  const collegeWords = answer.getByText('The library is closed');
+  expect(await collegeWords.evaluate((words) => words.closest('[lang]')?.getAttribute('lang'))).toBe('en');
   await expect(page.getByText('¿Está abierta la biblioteca?')).toHaveAttribute('lang', 'es');
   const readOut = page.locator('[role="status"][lang]');
   await expect(readOut).toHaveAttribute('lang', 'es');
