@@ -125,9 +125,9 @@ const ROLE_PROMPTS: Record<UserRole, string[]> = {
     "yo what's on the menu at birch today",
     "when does the next shuttle pull up to the train station",
     "any campus events with free food this week",
-    "where's the best hidden quiet study spot on campus",
+    "how do i book a study room",
     "how do i get to the csi office in the student center",
-    "is dunkin open rn in the library and can i use flex",
+    "is dunkin open rn and can i use flex",
   ],
   incoming_student: [
     "what's freshman dorm life & roommate selection like?",
@@ -139,10 +139,10 @@ const ROLE_PROMPTS: Record<UserRole, string[]> = {
   ],
   alumni: [
     "How do I request official transcripts or degree verification?",
-    "What alumni career networking and Homecoming events are coming up?",
+    "What alumni events are coming up?",
     "Can alumni still use the Potter Library and Bradley Center gym?",
-    "How do I connect with the Ramapo Alumni Mentor network?",
-    "What has changed on campus since the new Adler Center opened?",
+    "What benefits do Ramapo alumni get?",
+    "Can alumni still get career help from Ramapo?",
   ],
   staff_faculty: [
     "What are today's dining specials and campus cafe hours?",
@@ -154,7 +154,7 @@ const ROLE_PROMPTS: Record<UserRole, string[]> = {
   parent: [
     "Where is designated visitor parking when coming to visit campus?",
     "What campus safety resources and 24/7 security escorts are available?",
-    "When is Family Day and graduation Commencement ceremony?",
+    "When is Commencement and where is it?",
     "How can I add funds to my student's flex account or check meal plans?",
     "What health and counseling services are available for students?",
   ],
