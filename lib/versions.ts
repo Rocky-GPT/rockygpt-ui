@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.3.0',
+    released: '2026-12-25',
+    summary:
+      'Long answers are much shorter on a phone. RockyGPT\'s own words come first, as before. Below them, each page of the college shows only the lines that fit the answer, and "Show more" opens the rest. A printed answer still has everything. And six of the suggested questions ask for something that Ramapo\'s pages really answer. Answers are unchanged.',
+  },
+  {
     version: 'v4.2.0',
     released: '2026-12-25',
     summary:
