@@ -19,9 +19,9 @@ const ROLE_QUESTIONS: Record<UserRole, string[]> = {
     "yo what's on the menu at birch today",
     "when does the next shuttle pull up to the train station",
     "any campus events with free food this week",
-    "where's the best hidden quiet study spot on campus",
+    "how do i book a study room",
     "how do i get to the csi office in the student center",
-    "is dunkin open rn in the library and can i use flex",
+    "is dunkin open rn and can i use flex",
   ],
   incoming_student: [
     "what's freshman dorm life & roommate selection like?",
@@ -33,10 +33,10 @@ const ROLE_QUESTIONS: Record<UserRole, string[]> = {
   ],
   alumni: [
     "How do I request official transcripts or degree verification?",
-    "What alumni career networking and Homecoming events are coming up?",
+    "What alumni events are coming up?",
     "Can alumni still use the Potter Library and Bradley Center gym?",
-    "How do I connect with the Ramapo Alumni Mentor network?",
-    "What has changed on campus since the new Adler Center opened?",
+    "What benefits do Ramapo alumni get?",
+    "Can alumni still get career help from Ramapo?",
   ],
   staff_faculty: [
     "What are today's dining specials and campus cafe hours?",
@@ -63,7 +63,7 @@ const ROLE_QUESTIONS: Record<UserRole, string[]> = {
 
 const WITHOUT_THE_DINING_SITE: Record<string, string> = {
   "yo what's on the menu at birch today": "how much is the cheapest meal plan",
-  "is dunkin open rn in the library and can i use flex": "where's dunkin and can i use flex there",
+  "is dunkin open rn and can i use flex": "where's dunkin and can i use flex there",
   "What are today's dining specials and campus cafe hours?": "Where can I get coffee on campus?",
 };
 

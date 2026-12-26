@@ -9,9 +9,9 @@
 'use client';
 
 import { readChatStream, within, ChatStreamError, type ChatSafety } from '@/lib/chat-stream';
-import { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { memo, useState, useRef, useEffect, useCallback, useId, useLayoutEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, Check, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
+import { Bot, Check, ChevronDown, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
 import { PrintModal } from '@/components/PrintModal';
 import { useDiningHidden } from '@/components/DiningFilter';
 import { WelcomeModal } from '@/components/WelcomeModal';
@@ -27,7 +27,8 @@ import { APP_NAME } from '@/lib/app-name';
 import { MAX_MESSAGE_LENGTH } from '@/lib/brain-api';
 import { useAccessibleDialog } from '@/components/useAccessibleDialog';
 import { buildChatRequest } from '@/lib/chat-conversation';
-import { answerText } from '@/lib/answer-text';
+import { answerParts, bestLines, type AnswerSourceText } from '@/lib/answer-sources';
+import { answerText, wordsOf } from '@/lib/answer-text';
 import { textDirection } from '@/lib/text-direction';
 import { languageOf, rehypeLanguage } from '@/lib/text-language';
 
@@ -488,6 +489,133 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
   );
 });
 
+/**
+ * What the college says, below the name of its page. A long text shows the lines that fit the answer
+ * best, and the rest is one tap away: on a phone half of the answers were two screens long, with one
+ * or two sentences of the bot in them (12-25). The first source shows more, because it often has the
+ * list that a student asked for.
+ */
+function AnswerSource({
+  source: { name, link, text },
+  said,
+  isFirst,
+}: {
+  source: AnswerSourceText;
+  said: string;
+  isFirst: boolean;
+}) {
+  const textRef = useRef<HTMLDivElement>(null);
+  const [isLong, setIsLong] = useState(false);
+  const [above, setAbove] = useState(0);
+  const [isOpen, setIsOpen] = useState(false);
+  const foundRef = useRef(0);
+  const boxId = useId();
+  const lines = isFirst ? 10 : 4;
+  const isFolded = isLong && !isOpen;
+
+  useLayoutEffect(() => {
+    const element = textRef.current;
+    if (!element) return;
+    const measure = () => {
+      const line = Number.parseFloat(getComputedStyle(element).lineHeight);
+      // A button that brings only two more lines is not worth its place.
+      setIsLong(element.offsetHeight > (lines + 3) * line);
+      setAbove(bestLines(element, said, lines * line));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [said, lines]);
+  useLayoutEffect(() => {
+    if (isOpen) {
+      window.scrollBy({ top: foundRef.current, behavior: 'instant' });
+      const link = document.activeElement;
+      if (textRef.current?.contains(link)) link?.scrollIntoView({ block: 'center' });
+    }
+    foundRef.current = 0;
+  }, [isOpen]);
+
+  return (
+    <div className="scroll-mt-20 border-s-2 border-rose-400/40 ps-3 text-sm leading-6 text-muted-foreground">
+      <AnswerMarkdown content={link} />
+      <div
+        id={boxId}
+        // The browser scrolls here when somebody searches the page or tabs to a link further down.
+        // Then the source opens, and that line stays where it is.
+        onScroll={({ currentTarget: box }) => {
+          // Going back to the top is a scroll, too, and an older Chrome says so before the source is open.
+          if (!box.scrollTop) return;
+          foundRef.current = box.scrollTop + above;
+          box.scrollTop = 0;
+          setIsOpen(true);
+        }}
+        // No browser can scroll to what is cut off above, so a link there opens the source itself.
+        onFocus={({ target: link, currentTarget: box }) => {
+          const isAbove = link.getBoundingClientRect().bottom <= box.getBoundingClientRect().top;
+          if (isFolded && isAbove) setIsOpen(true);
+        }}
+        className={
+          isFolded
+            ? `overflow-hidden print:max-h-none print:[mask-image:none] ${isFirst ? 'max-h-[15rem]' : 'max-h-[6rem]'} ${above ? '[mask-image:linear-gradient(to_bottom,transparent,black_1rem,black_calc(100%-3rem),transparent)]' : '[mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]'}`
+            : ''
+        }
+      >
+        <div
+          ref={textRef}
+          className="print:!mt-0"
+          // The first of the fitting lines stands below the shade.
+          style={{ marginTop: isFolded && above ? `calc(1rem - ${above}px)` : 0 }}
+        >
+          <AnswerMarkdown content={text} />
+        </div>
+      </div>
+      {isLong && (
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={boxId}
+          aria-label={`${isOpen ? 'Show less' : 'Show more'} of ${name}`}
+          onClick={(event) => {
+            const place = event.currentTarget.parentElement!;
+            setIsOpen(!isOpen);
+            if (isOpen) requestAnimationFrame(() => place.scrollIntoView({ block: 'nearest' }));
+          }}
+          className="-ms-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 font-medium text-foreground transition-colors hover:text-rose-300 print:hidden"
+        >
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          />
+          {isOpen ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The bot's own words, then its sources. Without words of its own the sources are the answer. */
+function AnswerBody({ content }: { content: string }) {
+  const { said, sources, remarks } = useMemo(() => answerParts(content), [content]);
+  if (!sources.length) return <AnswerMarkdown content={content} />;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <AnswerMarkdown content={said} />
+      </div>
+      {sources.map((source, index) => (
+        <AnswerSource key={index} source={source} said={said} isFirst={index === 0} />
+      ))}
+      {remarks && (
+        <div className="text-xs leading-5 text-muted-foreground">
+          <AnswerMarkdown content={remarks} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Helper to format timestamp
 function formatTimestamp(timestamp: number): string {
   const date = new Date(timestamp);
@@ -916,7 +1044,7 @@ export default function Home() {
       return;
     }
     // The emergency steps have been read out already. Only the rest is new.
-    const answer = newestAnswerRef.current?.innerText ?? '';
+    const answer = newestAnswerRef.current ? wordsOf(newestAnswerRef.current) : '';
     const steps = alarmedStepsRef.current;
     readOut.lang = newestAnswerRef.current?.querySelector<HTMLElement>('[lang]')?.lang ?? 'en';
     readOut.textContent = withPauses(answer.startsWith(steps) ? answer.slice(steps.length) : answer);
@@ -1189,9 +1317,10 @@ export default function Home() {
         })
       );
 
-      // The answer opens with the block that the early notice showed, so it takes its place.
+      // The answer opens with the block that the early notice showed, so it takes its place. The
+      // bot's own words type themselves, and the college's words come with them as a whole.
       const revealCompleted = await revealAnswer(
-        finalAnswer,
+        answerParts(finalAnswer).said,
         early.safety?.answer ?? '',
         controller.signal,
         (partialAnswer) => {
@@ -1627,7 +1756,7 @@ export default function Home() {
                             m.isTyping ? 'rocky-answer-typing' : ''
                           }`}
                         >
-                          <AnswerMarkdown content={m.content} />
+                          <AnswerBody content={m.content} />
                         </div>
                         {!m.isTyping &&
                           cleanCitations(m.citations).length > 0 && (
