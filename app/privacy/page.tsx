@@ -144,7 +144,7 @@ export default function PrivacyPage() {
         </section>
 
         <p className="mt-10 text-xs leading-5 text-muted-foreground">
-          Last updated December 25, 2026.
+          Last updated December 26, 2026.
         </p>
       </div>
     </main>
