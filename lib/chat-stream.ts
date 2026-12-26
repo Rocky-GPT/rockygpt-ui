@@ -11,7 +11,7 @@ export const CHAT_PROGRESS_LABELS: Record<string, string> = {
 };
 
 const TOPICS: Record<string, string> = {
-  documents: 'campus policies and guidance', critical_facts: 'published campus facts',
+  documents: 'Ramapo’s pages', critical_facts: 'published campus facts',
   contacts: 'campus contact details', campus_hours: 'campus opening hours',
   dining_hours: 'dining hours', menu: 'menu items', calendar: 'academic dates',
   events: 'campus events', clubs: 'student organizations', programs: 'academic programs',
@@ -36,7 +36,7 @@ function displayDate(value: unknown): string {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
-/** Render only known operation metadata, never server-supplied prose or draft text. */
+/** Render only known operation metadata and titles of college pages, never text of the AI. */
 export function progressDetail(payload: Record<string, unknown>): string {
   if (payload.stage === 'connecting') return `Sending your question to ${APP_NAME}.`;
   if (payload.stage === 'understanding') return 'Reading your question and the conversation so far.';
@@ -60,7 +60,13 @@ export function progressDetail(payload: Record<string, unknown>): string {
   });
   const unique = [...new Set(descriptions)];
   const subject = unique.slice(0, 2).join(' and ') + (unique.length > 2 ? ' and related information' : '');
-  if (payload.stage === 'retrieving') return subject ? `Looking up ${subject}.` : 'Reading the selected campus sources.';
+  if (payload.stage === 'retrieving') {
+    // v4 names the page that it has open. The title comes from the campus data.
+    const page = typeof payload.page === 'string' ? payload.page.trim().slice(0, 120) : '';
+    if (page) return `Reading “${page}”.`;
+    if (subject === TOPICS.documents) return `Searching ${subject}.`;
+    return subject ? `Looking up ${subject}.` : 'Reading the selected campus sources.';
+  }
   if (payload.stage === 'composing') return subject ? `Putting together the response about ${subject}.` : 'Putting together a response to your question.';
   if (payload.stage === 'reviewing') return subject ? `Checking claims about ${subject} against the retrieved sources.` : 'Checking the response against the available information.';
   return '';
