@@ -526,7 +526,11 @@ function AnswerSource({
     return () => observer.disconnect();
   }, [said, lines]);
   useLayoutEffect(() => {
-    if (isOpen) window.scrollBy({ top: foundRef.current, behavior: 'instant' });
+    if (isOpen) {
+      window.scrollBy({ top: foundRef.current, behavior: 'instant' });
+      const link = document.activeElement;
+      if (textRef.current?.contains(link)) link?.scrollIntoView({ block: 'center' });
+    }
     foundRef.current = 0;
   }, [isOpen]);
 
@@ -537,10 +541,17 @@ function AnswerSource({
         id={boxId}
         // The browser scrolls here when somebody searches the page or tabs to a link further down.
         // Then the source opens, and that line stays where it is.
-        onScroll={(event) => {
-          foundRef.current = event.currentTarget.scrollTop + above;
-          event.currentTarget.scrollTop = 0;
+        onScroll={({ currentTarget: box }) => {
+          // Going back to the top is a scroll, too, and an older Chrome says so before the source is open.
+          if (!box.scrollTop) return;
+          foundRef.current = box.scrollTop + above;
+          box.scrollTop = 0;
           setIsOpen(true);
+        }}
+        // No browser can scroll to what is cut off above, so a link there opens the source itself.
+        onFocus={({ target: link, currentTarget: box }) => {
+          const isAbove = link.getBoundingClientRect().bottom <= box.getBoundingClientRect().top;
+          if (isFolded && isAbove) setIsOpen(true);
         }}
         className={
           isFolded

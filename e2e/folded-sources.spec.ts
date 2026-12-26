@@ -3,7 +3,7 @@ import { ask } from './support/ask';
 
 const ROWS = Array.from({ length: 30 }, (_, row) => `| Fee number ${row + 1} | $${row + 100}.00 |`);
 const PRICES = [
-  '[Cost Information](https://www.ramapo.edu/student-accounts/costinfo/)  \n**Cost Information**  \nThe Board of Trustees sets tuition and fees every year in June.',
+  '[Cost Information](https://www.ramapo.edu/student-accounts/costinfo/)  \n**Cost Information**  \nThe [Board of Trustees](https://www.ramapo.edu/board/) sets tuition and fees every year in June.',
   `| Fee | Price |\n| --- | --- |\n${ROWS.join('\n')}\n| Parking permit for a year | $250.00 |`,
   'More about it: [fee descriptions](https://www.ramapo.edu/student-accounts/fees/).',
 ].join('\n\n');
@@ -75,6 +75,16 @@ test('a link further down opens its source when the keyboard gets there', async 
   await page.getByRole('link', { name: 'fee descriptions' }).focus();
   await expect(page.getByRole('button', { name: 'Show less of Cost Information' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'fee descriptions' })).toBeInViewport();
+});
+
+test('a link in the lines above opens its source when the keyboard gets there', async ({ page }) => {
+  await getAnswer(page, `A parking permit is $250.00 for a year.\n\n${PRICES}`);
+  const link = page.getByRole('link', { name: 'Board of Trustees' });
+  await expect(cell(page, 'Parking permit for a year')).toBeInViewport();
+  await expect(link).not.toBeInViewport();
+  await link.focus();
+  await expect(page.getByRole('button', { name: 'Show less of Cost Information' })).toBeVisible();
+  await expect(link).toBeInViewport();
 });
 
 test('paper shows every line', async ({ page }) => {
