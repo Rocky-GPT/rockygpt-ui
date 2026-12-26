@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.4.0',
+    released: '2026-12-26',
+    summary:
+      'The site follows the switch for dining menus. While RockyGPT is being tested, this page says that it still reads the dining site. When the menus are switched off, the suggested questions stop asking for them, and RockyGPT links to the dining site instead.',
+  },
+  {
     version: 'v4.3.0',
     released: '2026-12-26',
     summary:
