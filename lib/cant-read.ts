@@ -74,6 +74,16 @@ export const cantRead: CantReadSource[] = [
   },
 ];
 
+/** Part of the list while Rocky leaves the dining site out (lib/dining-filter.ts). */
+export const cantReadDining: CantReadSource = {
+  title: 'Dining menus and hours',
+  site: 'ramapo.sodexomyway.com',
+  why: 'robots',
+  label: 'Not known:',
+  effect:
+    `today's menu, allergens, and when a dining place is open. ${APP_NAME} links to the dining site.`,
+};
+
 /** The exact robots.txt rules behind the list, for the fold-away table. */
 export const robotRules: { site: string; paths: string[]; wait: string }[] = [
   { site: 'www.ramapo.edu', paths: ['/catalog_05_06/'], wait: 'none' },
@@ -84,10 +94,11 @@ export const robotRules: { site: string; paths: string[]; wait: string }[] = [
   },
   {
     site: 'ramapoathletics.com',
-    paths: ['/services/', '/documents/', '/images/', '/common/', '/site/', '/hidden/', 'print views'],
+    paths: ['/admin/', '/services/', '/documents/', '/images/', '/common/', '/site/', '/hidden/', 'print views'],
     wait: '30 s',
   },
   { site: 'myssb.ramapo.edu', paths: ['the whole site'], wait: 'none' },
+  { site: 'ramapo.sodexomyway.com', paths: ['the whole site'], wait: 'none' },
   { site: 'catalog.ramapo.edu', paths: ['nothing'], wait: 'none' },
 ];
 

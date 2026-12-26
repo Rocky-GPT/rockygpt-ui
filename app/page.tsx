@@ -13,7 +13,9 @@ import { memo, useState, useRef, useEffect, useCallback, useId, useLayoutEffect,
 import { useRouter } from 'next/navigation';
 import { Bot, Check, ChevronDown, ChevronRight, ChevronUp, Copy, CreditCard, Download, ExternalLink, FileText, Info, Printer, Send, Shield, Sparkles, Square, SquarePen } from 'lucide-react';
 import { PrintModal } from '@/components/PrintModal';
+import { useDiningHidden } from '@/components/DiningFilter';
 import { WelcomeModal } from '@/components/WelcomeModal';
+import { mealQuestion } from '@/lib/example-questions';
 import { PageLoadingScreen } from '@/components/PageLoadingScreen';
 import { SafetyModal } from '@/components/SafetyModal';
 import ReactMarkdown from 'react-markdown';
@@ -940,7 +942,8 @@ export default function Home() {
   // which meal?), and "When is the next shuttle?" named no route. The first
   // prompt asks about the meal Birch is serving at this hour on campus; it is
   // set after mount so the server render and the first client render agree.
-  const [mealPrompt, setMealPrompt] = useState("What's for lunch at Birch today?");
+  const diningHidden = useDiningHidden();
+  const [mealPrompt, setMealPrompt] = useState(() => mealQuestion(12, diningHidden));
   useEffect(() => {
     const hour = Number(
       new Intl.DateTimeFormat('en-US', {
@@ -949,16 +952,8 @@ export default function Home() {
         timeZone: 'America/New_York',
       }).format(new Date())
     );
-    setMealPrompt(
-      hour < 10
-        ? "What's for breakfast at Birch today?"
-        : hour < 14
-          ? "What's for lunch at Birch today?"
-          : hour < 20
-            ? "What's for dinner at Birch tonight?"
-            : "What's for lunch at Birch tomorrow?"
-    );
-  }, []);
+    setMealPrompt(mealQuestion(hour, diningHidden));
+  }, [diningHidden]);
 
   const handleCloseWelcome = useCallback(() => {
     setIsWelcomeModalOpen(false);

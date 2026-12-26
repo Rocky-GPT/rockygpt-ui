@@ -11,7 +11,10 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { DiningFilter } from "@/components/DiningFilter";
 import { APP_NAME } from "@/lib/app-name";
+import { diningIsHidden } from "@/lib/dining-filter";
+import { brainAddress } from "@/lib/services";
 import "@/app/globals.css";
 
 const geistSans = Geist({
@@ -50,6 +53,12 @@ export const metadata: Metadata = {
     ],
   },
 };
+
+/**
+ * The home page is made at build time. A build that cannot ask the Brain would keep its first
+ * example questions for good, so the page looks at the dining switch again once a minute.
+ */
+export const revalidate = 60;
 
 /**
  * Viewport and browser chrome settings for mobile rendering.
@@ -136,7 +145,7 @@ const REPAIR = `{
 /**
  * Root document layout with app metadata, theme support, and global styles.
  */
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -149,7 +158,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {children}
+        <DiningFilter hidden={await diningIsHidden(brainAddress().url)}>{children}</DiningFilter>
         <Analytics />
         <SpeedInsights />
       </body>
