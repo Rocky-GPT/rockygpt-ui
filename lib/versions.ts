@@ -17,6 +17,12 @@ export interface Version {
 
 export const versions: Version[] = [
   {
+    version: 'v4.3.0',
+    released: '2026-12-26',
+    summary:
+      'A new version of the bot. While it looks something up, the page says what it is reading. A menu looks like a menu: all dishes in short lines below one link. RockyGPT knows more now: which classes count as Gen Ed, 115 graduation plans, and more than 20 guides that Ramapo keeps as PDF files. It names all professors of a subject, knows what happens in the welcome weeks, and says when a closed office opens again. Many old texts on Ramapo\'s pages are left out.',
+  },
+  {
     version: 'v4.2.0',
     released: '2026-12-26',
     summary:
