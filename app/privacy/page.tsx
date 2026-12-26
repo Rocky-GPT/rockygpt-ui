@@ -119,9 +119,8 @@ export default function PrivacyPage() {
           </p>
           <p className="leading-7 text-muted-foreground">
             The website runs on Vercel and the answering service on Google Cloud. Answers are
-            written by an AI model from OpenAI. Google&rsquo;s Gemini service turns the search words
-            into numbers that help find the right page. These companies keep their own request logs
-            under their own policies.
+            written by an AI model from OpenAI. These companies keep their own request logs under
+            their own policies.
           </p>
           <p className="leading-7 text-muted-foreground">
             {APP_NAME} does not have access to your student account, grades, schedule,
@@ -145,7 +144,7 @@ export default function PrivacyPage() {
         </section>
 
         <p className="mt-10 text-xs leading-5 text-muted-foreground">
-          Last updated December 24, 2026.
+          Last updated December 26, 2026.
         </p>
       </div>
     </main>

@@ -143,6 +143,29 @@ const server = createServer((request, response) => {
       return;
     }
 
+    if (lastMessage?.content === '__mock_v4_steps__') {
+      // What v4 tells while it works: its status first, then what it looks up (12-24).
+      const frame = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+      const steps = [
+        { stage: 'understanding' },
+        { stage: 'retrieving', subjects: [{ topic: 'documents' }] },
+        { stage: 'retrieving', subjects: [{ topic: 'dining_hours', date_from: '2026-12-25', date_to: '2026-12-25' }] },
+        { stage: 'retrieving', subjects: [], page: 'Room Change Process Information - Residence Life' },
+        { stage: 'reviewing' },
+      ];
+      response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+      steps.forEach((step, i) => setTimeout(() => {
+        response.write(frame('status', { stage: 'searching' }) + frame('progress', step));
+      }, i * 700));
+      setTimeout(() => {
+        response.write(frame('delta', { text: 'The answer about rooms.' }));
+        response.end(frame('result', {
+          answer: 'The answer about rooms.', status: 'answered', citations: [], request_id: 'mock-v4-steps',
+        }));
+      }, steps.length * 700);
+      return;
+    }
+
     if (lastMessage?.content.startsWith('__mock_v4_safety_')) {
       // v4 sends the same block as its first text, and then goes on working (12-23).
       const steps =
