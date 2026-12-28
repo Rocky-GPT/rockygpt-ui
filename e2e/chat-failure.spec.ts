@@ -223,7 +223,7 @@ test('a connection that goes silent ends too', async ({ page }) => {
   await page.goto('/');
   await ask(page, QUESTION);
   await expect(page.getByText('Sending your question…')).toBeVisible();
-  await page.clock.runFor(65_000);
+  await page.clock.runFor(95_000);
   const alert = page.getByRole('alert').filter({ hasText: 'ended before an answer arrived' });
   await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
 });

@@ -147,8 +147,8 @@ const READ_OUT_MS = 10_000;
 // The server answers at once, though the answer itself takes longer. Without any sign for this
 // long, the network is gone, or Vercel's robot check hangs, which runs before a question leaves.
 const FIRST_SIGN_SECONDS = 30;
-// The server gives up after 60 seconds. A connection that is still open then is dead.
-const ANSWER_SECONDS = 65;
+// The server gives up after 90 seconds. A connection that is still open then is dead.
+const ANSWER_SECONDS = 95;
 let localMessageSequence = 0;
 
 /**

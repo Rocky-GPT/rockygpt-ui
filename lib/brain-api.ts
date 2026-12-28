@@ -61,7 +61,8 @@ export async function askBrain(
       method: 'POST',
       headers,
       body: JSON.stringify(request),
-      signal: AbortSignal.any([AbortSignal.timeout(60_000), ...(options?.signal ? [options.signal] : [])]),
+      // The Brain needs at most 88 seconds: 10 for a place, 3 for its data and 75 to answer.
+      signal: AbortSignal.any([AbortSignal.timeout(90_000), ...(options?.signal ? [options.signal] : [])]),
     });
   } catch (error) {
     throw new BrainUnreachableError(error);

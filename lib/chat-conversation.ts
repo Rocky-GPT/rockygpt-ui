@@ -7,21 +7,14 @@ interface HistoryMessage extends ChatMessageInput {
 export const FAILED_TURN_MESSAGE = 'The previous request failed. No answer was delivered.';
 
 /**
- * How much earlier conversation travels with each question.
+ * How much earlier conversation travels with each question: the Brain's own caps (`app.py`
+ * MAX_TOTAL_CHARS and MAX_MESSAGES), so change them there first.
  *
- * The whole thread used to go every time. The Brain refuses more than 80
- * messages or 48,000 characters in total (and 16,000 in any one), and this
- * app's own route refuses bodies over 64 KB, so a long session ended with
- * every question failing and no way back but a new tab.
- *
- * A 40-message window then cut Q29's request to Q10–Q28 although the whole
- * 57-message conversation fit, and the Brain denied an answer it had given
- * (09-29). The count now matches the Brain's own cap. Characters stay at half
- * the Brain's, because history competes with retrieved evidence for the
- * model's input.
+ * With 24,000 characters and 80 messages, answers began to drop out after 37 questions, and from
+ * question 87 on the student's own messages did, so the Brain denied what they had told it (12-28).
  */
-export const MAX_HISTORY_MESSAGES = 80;
-export const MAX_HISTORY_CHARACTERS = 24_000;
+export const MAX_HISTORY_MESSAGES = 1_000;
+export const MAX_HISTORY_CHARACTERS = 100_000;
 /**
  * The answer before the latest one and any old message of the student are clipped at this, not
  * dropped: the opening is what later turns refer to.
@@ -29,8 +22,10 @@ export const MAX_HISTORY_CHARACTERS = 24_000;
 export const MAX_HISTORY_MESSAGE_CHARACTERS = 4_000;
 /** An older answer keeps its own words, without the pages it quoted. 0.2% are longer than this. */
 export const MAX_OLD_ANSWER_CHARACTERS = 1_000;
-/** What the student wrote before the window opens still travels, as one list this long. */
-export const MAX_EARLIER_CHARACTERS = 6_000;
+/** What the student wrote before the window opens still travels, as a list of about this size. */
+export const MAX_EARLIER_CHARACTERS = 60_000;
+/** A line of that list, as long as there is room for all of them. */
+const MAX_EARLIER_LINE = 300;
 export const EARLIER_MESSAGES = 'Earlier in this chat I wrote these messages, oldest first:';
 export const EARLIER_ANSWERS = '[The answers to those messages are not sent again.]';
 /**
@@ -40,11 +35,10 @@ export const EARLIER_ANSWERS = '[The answers to those messages are not sent agai
  */
 export const MAX_LATEST_ANSWER_CHARACTERS = 16_000;
 /**
- * The chat route refuses bodies over 64 KiB, measured in bytes. 24,000
- * characters of Chinese text serialize to about 68 KB, so the character budget
- * alone let a conversation end in 413 (09-29). This leaves headroom under it.
+ * The chat route and the Brain refuse bodies over 384 KiB. 100,000 characters of Chinese text are
+ * 300,000 bytes, and this leaves headroom for the rest of the JSON (09-29).
  */
-export const MAX_REQUEST_BYTES = 60 * 1_024;
+export const MAX_REQUEST_BYTES = 360 * 1_024;
 
 const encoder = new TextEncoder();
 
@@ -116,23 +110,32 @@ export function requestBytes(request: ChatRequest): number {
   return encoder.encode(JSON.stringify(request)).byteLength;
 }
 
-/** What the student wrote before the window, as one exchange. The oldest go when it is too long. */
-function earlierMessages(older: ChatMessageInput[]): { exchange: ChatMessageInput[]; listed: number } {
-  const lines: string[] = [];
-  let room = MAX_EARLIER_CHARACTERS - EARLIER_MESSAGES.length;
-  for (const { content } of older.filter((message) => message.role === 'user').reverse()) {
-    const text = content.replace(/\s+/g, ' ').trim();
-    const line = `\n- ${text.length > 300 ? `${text.slice(0, 299)}…` : text}`;
-    if (line.length > room) break;
-    lines.unshift(line);
-    room -= line.length;
+/**
+ * What the student wrote before the window, as exchanges, oldest first. No message is ever left
+ * out: when the list gets too long, all its lines get shorter by the same measure.
+ */
+function earlierMessages(older: ChatMessageInput[]): { exchanges: ChatMessageInput[]; listed: number } {
+  const texts = older
+    .filter((message) => message.role === 'user')
+    .map((message) => message.content.replace(/\s+/g, ' ').trim());
+  let longest = MAX_EARLIER_LINE;
+  let lines: string[];
+  do {
+    lines = texts.map((text) => `\n- ${text.length > longest ? `${text.slice(0, longest - 1)}…` : text}`);
+    longest = Math.floor(longest * 0.8);
+  } while (longest > 1 && lines.reduce((total, line) => total + line.length, 0) > MAX_EARLIER_CHARACTERS);
+
+  const lists: string[] = [];
+  for (const line of lines) {
+    const last = lists.at(-1);
+    if (last === undefined || last.length + line.length > MAX_LATEST_ANSWER_CHARACTERS) lists.push(EARLIER_MESSAGES + line);
+    else lists[lists.length - 1] += line;
   }
-  if (lines.length === 0) return { exchange: [], listed: 0 };
   return {
-    exchange: [
-      { role: 'user', content: EARLIER_MESSAGES + lines.join('') },
+    exchanges: lists.flatMap<ChatMessageInput>((content) => [
+      { role: 'user', content },
       { role: 'assistant', content: EARLIER_ANSWERS },
-    ],
+    ]),
     listed: lines.length,
   };
 }
@@ -180,8 +183,8 @@ export function buildChatRequest(
   for (let start = 0; start <= history.length; start += 1) {
     // The Brain requires a conversation to open with a user turn.
     if (start < history.length && history[start].role !== 'user') continue;
-    const { exchange, listed } = earlierMessages(history.slice(0, start));
-    const request = requestBody([...exchange, ...history.slice(start), current], start - listed);
+    const { exchanges, listed } = earlierMessages(history.slice(0, start));
+    const request = requestBody([...exchanges, ...history.slice(start), current], start - listed);
     if (fits(request)) return request;
   }
   return requestBody([current], history.length);
