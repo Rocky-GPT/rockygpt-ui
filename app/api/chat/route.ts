@@ -15,7 +15,7 @@ import {
 
 export const runtime = 'nodejs';
 
-const MAX_CHAT_BODY_BYTES = 64 * 1_024;
+const MAX_CHAT_BODY_BYTES = 384 * 1_024;
 // The Brain's own bound (contracts.py ChatRequest.omittedMessages), so a value
 // it would refuse with 422 is a 400 here like every other shape error.
 const MAX_OMITTED_MESSAGES = 100_000;

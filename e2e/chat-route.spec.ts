@@ -32,7 +32,7 @@ test('chat accepts only the canonical messages request', async ({ request }, tes
   }
 
   const bodyTooLarge = await request.post('/api/chat', {
-    data: { messages: [{ role: 'user', content: 'x'.repeat(70_000) }] },
+    data: { messages: [{ role: 'user', content: 'x'.repeat(400_000) }] },
     headers,
   });
   expect(bodyTooLarge.status()).toBe(413);
